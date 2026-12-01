@@ -5,6 +5,7 @@
 - `UC04` và `UC05` được biểu diễn chung trong một hình tìm kiếm/xem chi tiết.
 - `UC07` gồm ba hình riêng: kiểm tra coupon, COD, ONLINE_MOCK.
 - Một vài tên tệp nguồn khác mã UC; xem bảng dưới, không suy đoán mã từ số cũ.
+- **Cập nhật 2026-11-27:** 13 tệp (UC01, UC02, UC03, UC04-UC05, UC06, UC07 coupon/COD, UC08, UC11, UC13, UC14, UC18, UC19) được đối chiếu lại với code đã triển khai (endpoint, tên Controller/Service, thứ tự khóa, audit log) và dùng làm hình 3.2.x trong báo cáo tuần 09. Bước chưa triển khai (đánh giá ở UC04-UC05) và bước code còn lệch nghiệp vụ (kiểm tra tồn kho ở UC06) vẫn giữ theo đặc tả. UC12 đã được cập nhật trước đó theo ADR-018 nên giữ nguyên.
 - Đây là các luồng **rút gọn để báo cáo**, không phải đặc tả kỹ thuật đầy đủ. Những bước lock/transaction/rollback phải đọc ở `BUSINESS_RULES.md` và schema/Service.
 
 | Mã UC | File trong Starter | Nguồn |

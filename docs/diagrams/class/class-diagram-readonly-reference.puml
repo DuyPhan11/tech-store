@@ -175,6 +175,7 @@ class Category {
   - id: Long
   - name: String
   - slug: String
+  - parentId: Long
   - imageUrl: String
   - imagePublicId: String
   - status: ActiveStatus
@@ -187,6 +188,7 @@ class Brand {
   - slug: String
   - logoUrl: String
   - logoPublicId: String
+  - country: String
   - status: ActiveStatus
   + deactivate(): void
 }
@@ -248,6 +250,17 @@ enum CouponUsageStatus {
   REVERSED
 }
 
+class AuditLog {
+  - id: Long
+  - userId: Long
+  - action: String
+  - entityName: String
+  - entityId: Long
+  - details: String
+  - ipAddress: String
+  - createdAt: LocalDateTime
+}
+
 enum ReviewStatus {
   VISIBLE
   HIDDEN_BY_OWNER
@@ -277,4 +290,5 @@ Product -- Brand
 Product -- ProductImage
 Product -- Inventory
 Inventory -- Branch
+Category "0..1" -- "0..*" Category : parent
 @enduml

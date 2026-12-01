@@ -11,21 +11,29 @@ control "CartService" as S
 database "Cart / CartItem" as Cart
 database "Product / Inventory" as Stock
 U -> UI: Mở giỏ hàng
-UI -> C: getCart()
-C -> S: getCart(user)
-S -> Cart: findByUser(user)
-S --> UI: CartDto + giá hiện tại
+UI -> C: GET /api/cart
+C -> S: getCart(userId)
+S -> Cart: findByUser() hoặc tạo giỏ mới
+S --> UI: CartResponse + giá hiện tại
 UI --> U: Hiển thị giỏ hàng
 U -> UI: Thêm / sửa / xóa sản phẩm
-UI -> C: updateCart(action, data)
-C -> S: updateCart(user, action, data)
+alt Thêm sản phẩm
+    UI -> C: POST /api/cart/items
+    C -> S: addToCart(userId, request)
+else Sửa số lượng
+    UI -> C: PATCH /api/cart/items/{id}
+    C -> S: updateItemQuantity(userId, itemId, qty)
+else Xóa một dòng / xóa toàn bộ
+    UI -> C: DELETE /api/cart/items/{id} hoặc /api/cart
+    C -> S: removeItem() / clearCart()
+end
 S -> Stock: checkProductAndStock()
 alt Thao tác hợp lệ
     S -> Cart: saveUpdateOrDeleteItem()
-    S --> UI: CartDto
+    S --> UI: CartResponse
     UI --> U: Cập nhật giỏ thành công
 else Không hợp lệ
-    S --> UI: 400 / 409
+    S --> UI: 400 / 404 / 409
     UI --> U: Hiển thị lỗi
 end
 U -> UI: Chọn một số dòng để đặt

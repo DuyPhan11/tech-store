@@ -12,26 +12,30 @@ database "Cart / Product" as Cart
 database "Branch / Inventory" as Stock
 database "Order / Payment / Coupon" as DB
 U -> UI: Xác nhận đặt hàng COD
-UI -> C: checkout(request)
-C -> S: checkout(user, request)
+UI -> C: POST /api/checkout (Idempotency-Key)
+C -> S: checkout(userId, request)
+S -> S: Kiểm tra idempotency key, tài khoản, phương thức COD
+S -> Stock: checkActiveBranch(branchId)
 S -> Cart: resolveItems(CART / BUY_NOW)
-S -> Stock: checkActiveBranchAndLockStock()
-S -> S: Tính tiền, kiểm tra coupon
-alt Dữ liệu và tồn kho hợp lệ
+alt Dữ liệu hợp lệ
     group Transaction
-        S -> DB: createOrder(PENDING)
-        S -> DB: createPayment(COD, UNPAID)
-        S -> Stock: decreaseStock()
+        S -> Stock: lockAndDecreaseStock() theo thứ tự productId
         opt Có coupon
-            S -> DB: saveUsage(ACTIVE)
+            S -> DB: lockCoupon(), validateForCheckout(), tính giảm giá
         end
+        S -> DB: createOrder(PENDING, UNPAID)
+        opt Có coupon
+            S -> DB: saveUsage(ACTIVE), used_count + 1
+        end
+        S -> DB: createOrderItems(snapshot)
+        S -> DB: createPayment(COD, UNPAID)
         opt source = CART
             S -> Cart: removeSelectedItems()
         end
     end
     S --> UI: 201 Created
     UI --> U: Đặt hàng thành công
-else Không hợp lệ
+else Không hợp lệ / thiếu hàng
     S --> UI: 400 / 409
     UI --> U: Không tạo đơn, giữ giỏ
 end

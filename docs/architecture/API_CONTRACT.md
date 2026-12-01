@@ -59,6 +59,10 @@
 | Admin branches (UC19) | PATCH | `/api/admin/branches/{id}/status` | Admin |
 | Admin reviews (UC20) | GET | `/api/admin/reviews` | Admin |
 | Admin reviews (UC20) | PATCH | `/api/admin/reviews/{id}/hide` | Admin |
+| Admin users (UC15) | GET | `/api/admin/users` | Admin |
+| Admin users (UC15) | GET | `/api/admin/users/{id}` | Admin |
+| Admin users (UC15) | PATCH | `/api/admin/users/{id}/status` | Admin |
+| Admin users (UC15) | PUT | `/api/admin/users/{id}/role` | Admin |
 
 ## Auth DTO tham chiếu (UC01 - Đã triển khai)
 
@@ -262,6 +266,24 @@
   `quantity > 0`; nguồn = đích → `400`; nguồn thiếu hàng/không có dòng → `409`; đích tự tạo dòng; tổng tồn không đổi.
 - Chung: `reason` ≤255; chi nhánh `INACTIVE` (adjust, nguồn hoặc đích) → `400`; sản phẩm/chi nhánh không tồn tại → `404`. Thao tác khóa sản phẩm rồi các dòng tồn (`PESSIMISTIC_WRITE`, TRANSFER theo `branchId` tăng dần). Mỗi thao tác thành công ghi 1 dòng `audit_logs` (`INVENTORY_INBOUND|OUTBOUND|SET|TRANSFER`).
 - `minStockAlert` chỉ đọc trong UC18.
+
+## Admin Users DTO (UC15 - ADR-028, Proposed)
+
+- Quyền: chỉ `ROLE_ADMIN` (`ROLE_STAFF`/`ROLE_CUSTOMER` → `403`, không token → `401`). **Không có `DELETE`** (→ `405`).
+- `GET /api/admin/users?q={text}&role={CUSTOMER|STAFF|ADMIN}&status={ACTIVE|LOCKED}&page={0..}&size={1..100}` → `{ "items": [AdminUserResponse], "page": 0, "size": 20, "totalElements": 3, "totalPages": 1 }`; sắp `createdAt` giảm dần; `q` khớp một phần họ tên/email/SĐT (không phân biệt hoa thường); giá trị lọc/phân trang sai → `400`.
+- `AdminUserResponse` (không có mật khẩu/hash):
+  ```json
+  { "id": 3, "fullName": "Khách hàng Thử nghiệm", "email": "customer@techstore.vn", "phone": "0903456789",
+    "avatarUrl": null, "role": "CUSTOMER", "status": "ACTIVE", "createdAt": "2026-11-17T10:00:00",
+    "orderCount": 4, "totalSpent": 18990000.00 }
+  ```
+  `role` = role cao nhất (`ADMIN > STAFF > CUSTOMER`); `orderCount` = mọi đơn; `totalSpent` = tổng `final_amount` đơn `COMPLETED`.
+- `GET /api/admin/users/{id}` → `AdminUserResponse`; không tồn tại → `404`.
+- `PATCH /api/admin/users/{id}/status` body `{ "status": "ACTIVE" | "LOCKED" }`; `PUT /api/admin/users/{id}/role` body `{ "role": "STAFF" | "ADMIN" }` → `AdminUserResponse`.
+  - Giá trị khác → `400`. Đặt giống hiện tại → `200`, không đổi.
+  - `409`: đổi role tài khoản `CUSTOMER` (hoặc tài khoản có nhiều role); admin tự khóa / tự đổi role; khóa hoặc hạ quyền `ADMIN ACTIVE` cuối cùng.
+  - Thao tác tuần tự hóa bằng khóa dòng `roles(ROLE_ADMIN)` rồi khóa user đích (`PESSIMISTIC_WRITE`). Thành công ghi 1 dòng `audit_logs` (`USER_LOCKED | USER_UNLOCKED | USER_ROLE_CHANGED`, `entity_name = users`, details trước/sau).
+- **Tài khoản `LOCKED` (mọi API bảo vệ):** token còn hạn nhưng tài khoản bị khóa → `403` `{ "status": 403, "error": "Forbidden", "message": "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.", "path": ... }`. API public vẫn trả bình thường. Đăng nhập lại → `403` (đã có từ UC02). Mở khóa → token cũ dùng lại được. Đổi role có hiệu lực từ request kế tiếp (quyền nạp từ DB mỗi request).
 
 ## Admin Orders DTO (UC14 - ADR-023, Proposed)
 

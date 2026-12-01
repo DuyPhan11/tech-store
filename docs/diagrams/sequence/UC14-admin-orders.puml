@@ -7,25 +7,27 @@ title sd Quản lý trạng thái đơn hàng
 actor "Nhân viên / Admin" as U
 boundary "Màn hình đơn hàng" as UI
 control "AdminOrderController" as C
-control "OrderService" as S
+control "AdminOrderService" as S
+control "OrderCancellationService" as X
 database "Order" as Orders
-database "Inventory" as Stock
-database "Payment / CouponUsage" as Other
+database "Inventory / Payment /\nCouponUsage" as Other
+database "AuditLog" as Audit
 U -> UI: Chọn trạng thái mới
-UI -> C: updateStatus(orderId, status)
-C -> S: updateStatus(orderId, status)
+UI -> C: PATCH /api/admin/orders/{id}/status
+C -> S: updateStatus(actor, orderId, request)
 S -> Orders: findByIdForUpdate(orderId)
 S -> S: checkTransition(PENDING / CONFIRMED / SHIPPING)
 alt Chuyển trạng thái hợp lệ
     group Transaction
-        opt status = CANCELLED
-            S -> Stock: restoreStockOnce()
-            S -> Other: reverseCouponAndPayment()
+        opt status = CANCELLED (lý do bắt buộc)
+            S -> X: cancel(order, reason)
+            X -> Other: hoàn kho, hủy thanh toán, đảo coupon
         end
         opt status = COMPLETED và COD
             S -> Other: markPayment(PAID)
         end
         S -> Orders: saveStatus(status)
+        S -> Audit: record(actor, đổi trạng thái đơn)
     end
     S --> UI: 200 OK
     UI --> U: Đã cập nhật đơn

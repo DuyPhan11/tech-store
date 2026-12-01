@@ -6,23 +6,28 @@ skinparam sequenceMessageAlign center
 title sd Điều chỉnh và chuyển kho
 actor "Nhân viên / Admin" as U
 boundary "Màn hình tồn kho" as UI
-control "InventoryController" as C
-control "InventoryService" as S
-database "Branch" as Branches
+control "AdminInventoryController" as C
+control "InventoryAdminService" as S
+database "Branch / Product" as Branches
 database "Inventory" as Stock
+database "AuditLog" as Audit
 U -> UI: Điều chỉnh / chuyển hàng
-UI -> C: updateStock(action, request)
-C -> S: updateStock(request)
-S -> Branches: checkActiveBranches()
-S -> Stock: lockStockRows()
 alt Điều chỉnh INBOUND / OUTBOUND / SET
+    UI -> C: POST /api/admin/inventories/adjust
+    C -> S: adjust(actor, request)
+    S -> Branches: Kiểm tra chi nhánh ACTIVE, khóa Product
+    S -> Stock: lockInventory() (tạo mới nếu chưa có, trừ OUTBOUND)
     S -> S: calculateNewQuantity()
 else Chuyển kho (TRANSFER)
+    UI -> C: POST /api/admin/inventories/transfer
+    C -> S: transfer(actor, request)
     S -> S: checkSourceAndDestination()
+    S -> Stock: lockStockRows() theo thứ tự mã chi nhánh
 end
 alt Hợp lệ, không có tồn âm
     group Transaction
         S -> Stock: saveStockChanges()
+        S -> Audit: record(actor, điều chỉnh / chuyển kho)
     end
     S --> UI: 200 OK
     UI --> U: Hiển thị tồn kho mới

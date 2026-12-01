@@ -6,36 +6,34 @@ skinparam sequenceMessageAlign center
 title sd Quản lý sản phẩm với Cloudinary
 actor "Nhân viên / Admin" as U
 boundary "Màn hình sản phẩm" as UI
-control "ProductController" as C
-control "ProductService" as S
+control "AdminProductController" as C
+control "AdminProductService" as S
 participant "Cloudinary" as Cloud
-database "Product / Category / Brand" as Products
-database "ProductImage" as Images
+database "Product / ProductImage" as Products
 U -> UI: Thêm / sửa sản phẩm, chọn ảnh
-UI -> C: saveProduct(data, files)
-C -> S: saveProduct(request)
-S -> Products: checkSkuSlugAndCatalog()
-S -> S: Kiểm tra ảnh và dữ liệu
+UI -> C: POST|PUT /api/admin/products (data, files)
+C -> S: createProduct / updateProduct(request, files)
+S -> S: Kiểm tra ảnh (định dạng, 5 MB, tối đa 8 ảnh)
+S -> Products: checkSkuSlugAndCatalog() (danh mục, thương hiệu ACTIVE)
 alt Dữ liệu hợp lệ
     opt Có ảnh mới
-        S -> Cloud: uploadImages(files)
+        S -> Cloud: upload(files)
         Cloud --> S: secure_url, public_id
     end
     group Transaction MySQL
-        S -> Products: saveProduct()
-        S -> Images: saveImagesAndPrimary()
+        S -> Products: saveProduct() (ảnh lưu kèm sản phẩm)
     end
     S --> UI: 200 / 201 OK
     UI --> U: Lưu thành công
 else Dữ liệu hoặc upload lỗi
+    S -> Cloud: Xóa ảnh mới đã upload (nếu lưu DB lỗi)
     S --> UI: 400 / 409 / 502
     UI --> U: Thông báo lỗi
 end
 note over S,Cloud
-  Kiểm tra quyền, dữ liệu, SKU/slug, category/brand ACTIVE,
-  định dạng/dung lượng ảnh, tối đa 8 ảnh / 1 primary TRƯỚC khi upload (ADR-019).
-  Lỗi lưu DB: dọn ảnh mới đã upload.
+  Kiểm tra dữ liệu và ảnh TRƯỚC khi upload (ADR-019).
+  Cập nhật có khóa bản ghi sản phẩm.
   Ảnh bị gỡ chỉ xóa trên Cloudinary sau commit và khi
-  không còn order_items.product_image tham chiếu.
+  không còn order_items tham chiếu.
 end note
 @enduml

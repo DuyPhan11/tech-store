@@ -16,6 +16,9 @@ import java.io.IOException;
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
+    /** Cùng nội dung với thông báo khi đăng nhập tài khoản LOCKED (AuthServiceImpl). */
+    public static final String ACCOUNT_LOCKED_MESSAGE = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.";
+
     private final ObjectMapper objectMapper;
 
     public JwtAuthenticationEntryPoint() {
@@ -28,6 +31,19 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
                          AuthenticationException authException) throws IOException {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
+
+        // ADR-028: token hợp lệ của tài khoản LOCKED → 403 (không phải 401) kèm thông báo bị khóa
+        if (Boolean.TRUE.equals(request.getAttribute(JwtAuthenticationFilter.ACCOUNT_LOCKED_ATTRIBUTE))) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            objectMapper.writeValue(response.getOutputStream(), new ErrorResponse(
+                    HttpStatus.FORBIDDEN.value(),
+                    "Forbidden",
+                    ACCOUNT_LOCKED_MESSAGE,
+                    request.getRequestURI()
+            ));
+            return;
+        }
+
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
         ErrorResponse error = new ErrorResponse(

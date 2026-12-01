@@ -8,25 +8,27 @@ actor "Khách hàng" as U
 boundary "Màn hình đơn hàng" as UI
 control "OrderController" as C
 control "OrderService" as S
+control "OrderCancellationService" as X
 database "Order" as Orders
 database "Inventory" as Stock
 database "Payment / CouponUsage" as Other
 U -> UI: Mở đơn hàng của tôi
-UI -> C: getMyOrders()
+UI -> C: GET /api/orders/me
 C -> S: getMyOrders(user)
 S -> Orders: findByUser(user)
 S --> UI: OrderList
 UI --> U: Hiển thị đơn hàng
-U -> UI: Hủy đơn, nhập lý do
-UI -> C: cancelOrder(orderId, reason)
-C -> S: cancelOrder(user, orderId)
+U -> UI: Hủy đơn, nhập lý do (bắt buộc)
+UI -> C: POST /api/orders/{id}/cancel
+C -> S: cancelOrder(user, orderId, reason)
 S -> Orders: findOwnedOrderForUpdate()
 alt PENDING hoặc CONFIRMED
     group Transaction
-        S -> Stock: restoreStockOnce()
-        S -> Other: reverseCouponIfUsed()
-        S -> Other: cancelOrRefundPayment()
-        S -> Orders: setStatus(CANCELLED)
+        S -> X: cancel(order, reason)
+        X -> Stock: restoreStockOnce()
+        X -> Other: cancelOrRefundPayment()
+        X -> Other: reverseCouponIfUsed() (REVERSED, used_count - 1)
+        X -> Orders: setStatus(CANCELLED), lưu lý do
     end
     S --> UI: 200 OK
     UI --> U: Hủy thành công
