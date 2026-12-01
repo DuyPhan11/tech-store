@@ -47,6 +47,7 @@
 | Admin coupons (UC13) | GET/POST | `/api/admin/coupons` | Staff/Admin |
 | Admin coupons (UC13) | GET/PUT | `/api/admin/coupons/{id}` | Staff/Admin |
 | Admin coupons (UC13) | PATCH | `/api/admin/coupons/{id}/status` | Staff/Admin |
+| Admin dashboard (UC17) | GET | `/api/admin/dashboard` | Staff/Admin |
 | Admin orders (UC14) | GET | `/api/admin/orders` | Staff/Admin |
 | Admin orders (UC14) | GET | `/api/admin/orders/{id}` | Staff/Admin |
 | Admin orders (UC14) | PATCH | `/api/admin/orders/{id}/status` | Staff/Admin |
@@ -308,6 +309,27 @@
   - `409`: đổi role tài khoản `CUSTOMER` (hoặc tài khoản có nhiều role); admin tự khóa / tự đổi role; khóa hoặc hạ quyền `ADMIN ACTIVE` cuối cùng.
   - Thao tác tuần tự hóa bằng khóa dòng `roles(ROLE_ADMIN)` rồi khóa user đích (`PESSIMISTIC_WRITE`). Thành công ghi 1 dòng `audit_logs` (`USER_LOCKED | USER_UNLOCKED | USER_ROLE_CHANGED`, `entity_name = users`, details trước/sau).
 - **Tài khoản `LOCKED` (mọi API bảo vệ):** token còn hạn nhưng tài khoản bị khóa → `403` `{ "status": 403, "error": "Forbidden", "message": "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.", "path": ... }`. API public vẫn trả bình thường. Đăng nhập lại → `403` (đã có từ UC02). Mở khóa → token cũ dùng lại được. Đổi role có hiệu lực từ request kế tiếp (quyền nạp từ DB mỗi request).
+
+## Admin Dashboard DTO (UC17 - ADR-030, Proposed)
+
+- Quyền: `ROLE_STAFF` (ADMIN kế thừa); `ROLE_CUSTOMER` → `403`, không token → `401`. Chỉ đọc.
+- `GET /api/admin/dashboard?days={7|30|90}&branchId={id}` — `days` mặc định 7, giá trị khác → `400`; `branchId` tùy chọn, không tồn tại → `404`.
+- Kỳ hiện tại = `[00:00 ngày (hôm nay − days + 1), hiện tại]`; kỳ trước = `days` ngày liền trước. Doanh thu = tổng `final_amount` đơn `COMPLETED` theo `created_at` (ngày đặt). `branchId` lọc mọi chỉ số trừ `newCustomers`.
+  ```json
+  {
+    "days": 7, "branchId": null, "from": "2026-11-26T00:00:00", "to": "2026-12-02T14:05:00",
+    "summary": { "revenue": 37980000.00, "previousRevenue": 18990000.00, "revenueChangePercent": 100.0,
+                 "completedOrders": 2, "newOrders": 5, "pendingOrders": 2, "cancelledOrders": 1,
+                 "newCustomers": 3, "averageOrderValue": 18990000, "lowStockCount": 4 },
+    "revenueByDay": [{ "date": "2026-11-26", "revenue": 0, "orders": 0 }],
+    "revenueByBranch": [{ "branchId": 1, "branchName": "Chi nhánh Quận 1", "revenue": 37980000.00, "orders": 2, "percent": 100.0 }],
+    "topProducts": [{ "productId": 1, "productName": "Laptop Nova 14", "sku": "LAP-NOV-14", "quantity": 2, "revenue": 37980000.00 }],
+    "lowStock": [{ "productId": 5, "productName": "Laptop Nova 16 Pro", "sku": "LAP-NOV-16", "branchName": "Chi nhánh Quận 7", "quantity": 2, "minStockAlert": 5 }]
+  }
+  ```
+  - `revenueChangePercent` null nếu `previousRevenue` = 0; `averageOrderValue` null nếu 0 đơn hoàn thành. `newOrders` = đơn mọi trạng thái tạo trong kỳ; `pendingOrders` = PENDING + CONFIRMED hiện tại (không theo kỳ); `cancelledOrders` = đơn CANCELLED tạo trong kỳ; `newCustomers` = tài khoản `ROLE_CUSTOMER` tạo trong kỳ.
+  - `revenueByDay` đủ `days` phần tử (ngày trống = 0). `revenueByBranch` chỉ chi nhánh có đơn hoàn thành, `percent` 1 chữ số thập phân. `topProducts` ≤ 5 theo số lượng bán (snapshot tên/SKU). `lowStock` ≤ 10 dòng tồn ≤ `min_stock_alert` ở chi nhánh `ACTIVE`, sắp `quantity` tăng dần; `lowStockCount` = tổng số dòng như vậy.
+- "Đơn hàng cần xử lý" trên dashboard dùng `GET /api/admin/orders?status=PENDING&size=5` và `PATCH /api/admin/orders/{id}/status` (UC14). Bộ lọc chi nhánh dùng `GET /api/admin/inventories/branches` (UC18).
 
 ## Admin Orders DTO (UC14 - ADR-023, Proposed)
 

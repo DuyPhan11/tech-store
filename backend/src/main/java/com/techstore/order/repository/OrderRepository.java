@@ -48,6 +48,46 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             + "OR LOWER(o.recipientName) LIKE :pattern OR LOWER(o.recipientPhone) LIKE :pattern) GROUP BY o.status")
     List<Object[]> countByStatusForAdmin(@Param("pattern") String pattern);
 
+    // ===================== Dashboard UC17 (ADR-030): aggregate trong DB, khoảng [from, to) =====================
+
+    /** [tổng final_amount, số đơn] của đơn có trạng thái cho trước, tạo trong [from, to), lọc chi nhánh (null = mọi chi nhánh). */
+    @Query("SELECT COALESCE(SUM(o.finalAmount), 0), COUNT(o) FROM Order o WHERE o.status = :status "
+            + "AND o.createdAt >= :from AND o.createdAt < :to AND (:branchId IS NULL OR o.branch.id = :branchId)")
+    List<Object[]> sumAndCountByStatusCreatedBetween(@Param("status") OrderStatus status,
+                                                     @Param("from") java.time.LocalDateTime from,
+                                                     @Param("to") java.time.LocalDateTime to,
+                                                     @Param("branchId") Long branchId);
+
+    /** Số đơn tạo trong [from, to) (status null = mọi trạng thái), lọc chi nhánh. */
+    @Query("SELECT COUNT(o) FROM Order o WHERE (:status IS NULL OR o.status = :status) "
+            + "AND o.createdAt >= :from AND o.createdAt < :to AND (:branchId IS NULL OR o.branch.id = :branchId)")
+    long countCreatedBetween(@Param("status") OrderStatus status,
+                             @Param("from") java.time.LocalDateTime from,
+                             @Param("to") java.time.LocalDateTime to,
+                             @Param("branchId") Long branchId);
+
+    /** Số đơn hiện đang ở các trạng thái cho trước (không theo kỳ), lọc chi nhánh. */
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.status IN :statuses AND (:branchId IS NULL OR o.branch.id = :branchId)")
+    long countByStatusInForDashboard(@Param("statuses") Collection<OrderStatus> statuses, @Param("branchId") Long branchId);
+
+    /** Doanh thu theo ngày đặt: [ngày, tổng final_amount, số đơn] — cast(... as LocalDate) chạy cả H2 và MySQL. */
+    @Query("SELECT CAST(o.createdAt AS LocalDate), COALESCE(SUM(o.finalAmount), 0), COUNT(o) FROM Order o "
+            + "WHERE o.status = :status AND o.createdAt >= :from AND o.createdAt < :to "
+            + "AND (:branchId IS NULL OR o.branch.id = :branchId) GROUP BY CAST(o.createdAt AS LocalDate)")
+    List<Object[]> revenueByDay(@Param("status") OrderStatus status,
+                                @Param("from") java.time.LocalDateTime from,
+                                @Param("to") java.time.LocalDateTime to,
+                                @Param("branchId") Long branchId);
+
+    /** Doanh thu theo chi nhánh: [branchId, branchName, tổng final_amount, số đơn], doanh thu giảm dần. */
+    @Query("SELECT b.id, b.name, COALESCE(SUM(o.finalAmount), 0), COUNT(o) FROM Order o JOIN o.branch b "
+            + "WHERE o.status = :status AND o.createdAt >= :from AND o.createdAt < :to "
+            + "AND (:branchId IS NULL OR b.id = :branchId) GROUP BY b.id, b.name ORDER BY SUM(o.finalAmount) DESC, b.id ASC")
+    List<Object[]> revenueByBranch(@Param("status") OrderStatus status,
+                                   @Param("from") java.time.LocalDateTime from,
+                                   @Param("to") java.time.LocalDateTime to,
+                                   @Param("branchId") Long branchId);
+
     /**
      * Thống kê theo người dùng cho quản trị (UC15, ADR-028): [userId, số đơn (mọi trạng thái),
      * tổng final_amount của đơn COMPLETED].

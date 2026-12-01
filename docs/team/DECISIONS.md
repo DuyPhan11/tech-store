@@ -33,6 +33,7 @@ Các quyết định dưới đây phản ánh thiết kế hiện đang dự ki
 | ADR-027 | Hợp đồng kiểm duyệt đánh giá (UC20): quyền ADMIN, ẩn mềm + audit_logs và trạng thái chuẩn DB | Approved | API contract, SecurityConfig, AdminReviewController/Service, AdminReviewsPage |
 | ADR-028 | Hợp đồng API quản trị người dùng & vai trò (UC15), bảo vệ ADMIN cuối và chặn tài khoản LOCKED ở tầng xác thực | Proposed | API contract, JwtAuthenticationFilter, JwtAuthenticationEntryPoint, AdminUser controller/service, AdminUsersPage |
 | ADR-029 | Quản lý nhân viên (UC16): users.branch_id, branches.manager_id (migration 03), API /api/admin/staff và quản lý chi nhánh | Proposed | Migration 03, schema, SecurityConfig, AdminStaff controller/service, AdminUserServiceImpl, AdminBranch*, AdminStaffPage, AdminBranchesPage |
+| ADR-030 | Dashboard doanh thu (UC17): GET /api/admin/dashboard, doanh thu theo đơn COMPLETED + created_at, aggregate trong DB | Proposed | API contract, Dashboard controller/service, Order/OrderItem/User/Inventory repository, ClockConfig, AdminDashboard |
 
 ### ADR-009 — Tạm triển khai Home Page theo quy trình Code-first
 
@@ -483,4 +484,28 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
   - Schema gốc: `users` được tạo trước `branches`, nên FK `users.branch_id` thêm bằng `ALTER TABLE` ngay sau khi tạo `branches`.
   - **Test UC15 (operator chọn):** quy tắc 4 làm các test UC15 tạo STAFF/ADMIN không chi nhánh rồi hạ quyền bị `409`; chỉ sửa fixture `UserTestSupport.newUser` để STAFF/ADMIN có sẵn chi nhánh demo ACTIVE, không đổi assertion/kịch bản test.
 - Consequences: cập nhật `API_CONTRACT.md` (Admin Staff, Admin Branches), `DATABASE.md`, `SCREEN_MAP.md`, `TASK_BOARD.md`, ERD; `scripts/validate_diagrams.py` đang đếm cứng số FK (vốn đã lệch từ trước) sẽ cần cập nhật bởi chủ script.
+- Who approved / PR URL: _(chờ duyệt)_
+
+### ADR-030 — Dashboard doanh thu (UC17): API thống kê, phạm vi tính và aggregate trong DB
+
+- Date: 02/12/2026 — Trạng thái: **Proposed** (chờ Tech Lead duyệt trên PR).
+- Context:
+  1. Chưa có backend dashboard; sequence UC17: `AdminDashboardController → DashboardService.getDashboardSummary(days) → Order / OrderItem / User`. `AdminDashboard.tsx` dùng mock (`initialMetrics`, `initialOrders`, `initialProducts`), % chi nhánh gõ tay, "Xuất Excel" chỉ alert.
+  2. `orders` không có `completed_at`; `updated_at` đổi mỗi lần sửa; `payments.paid_at` của ONLINE_MOCK là lúc đặt, của COD là lúc hoàn thành → không dùng làm mốc doanh thu.
+  3. `/api/admin/**` = STAFF (ADMIN kế thừa) → không sửa `SecurityConfig`.
+- Decision đề xuất (theo Issue):
+  1. **Endpoint (Staff/Admin):** `GET /api/admin/dashboard?days=7|30|90&branchId=` (`days` mặc định 7; khác → `400`; `branchId` không tồn tại → `404`). Kỳ hiện tại = `[đầu ngày (hôm nay − days + 1), hiện tại]`; kỳ trước = cùng độ dài liền trước. Giờ server.
+  2. **Doanh thu** = `SUM(orders.final_amount)` của đơn `COMPLETED`, theo `orders.created_at`.
+  3. **Response** một DTO: `summary` (revenue, previousRevenue, revenueChangePercent — null nếu kỳ trước = 0, completedOrders, newOrders, pendingOrders = PENDING + CONFIRMED hiện tại, cancelledOrders, newCustomers = ROLE_CUSTOMER tạo trong kỳ, averageOrderValue — null nếu 0 đơn, lowStockCount), `revenueByDay` (đủ mọi ngày, ngày trống = 0), `revenueByBranch` (percent tính ở server), `topProducts` (≤ 5, snapshot tên/SKU), `lowStock` (≤ 10, quantity ≤ min_stock_alert, chi nhánh ACTIVE). `branchId` lọc mọi chỉ số trừ `newCustomers`.
+  4. **Aggregate trong DB** (JPQL COUNT/SUM/GROUP BY), chạy trên H2 và MySQL 8; bổ sung ngày thiếu bằng Java; chỉ đọc, không audit.
+  5. "Đơn hàng cần xử lý" dùng lại `GET /api/admin/orders?status=PENDING&size=5` và `PATCH /api/admin/orders/{id}/status` (UC14).
+  6. **UI:** chọn 7/30/90 ngày + chi nhánh; thẻ số liệu (% so kỳ trước), biểu đồ cột theo ngày, tỷ trọng chi nhánh, top sản phẩm, sắp hết hàng, đơn cần xử lý; mỗi khối có loading/empty/lỗi + thử lại; không thêm thư viện biểu đồ; ẩn "Xuất Excel" giả.
+  7. Không đổi schema. **Hoãn:** nhân viên chỉ thấy dữ liệu chi nhánh mình; doanh thu theo ngày hoàn thành (cần `completed_at`); xuất Excel/PDF.
+- Chi tiết bổ sung (Claude đề xuất, cần Tech Lead xác nhận):
+  - Thêm bean `Clock` (`common/config/ClockConfig`, mặc định giờ hệ thống) — service lấy "hiện tại" từ đây để test dựng dữ liệu ngày cố định.
+  - Danh sách chi nhánh cho bộ lọc dùng `GET /api/admin/inventories/branches` (UC18) vì `GET /api/admin/branches` chỉ ADMIN.
+  - Gom ngày bằng `cast(o.createdAt as LocalDate)` (Hibernate 6 → `cast(... as date)`, chạy cả H2 & MySQL). `revenueChangePercent`, `percent` làm tròn 1 chữ số thập phân (HALF_UP); `averageOrderValue` làm tròn đến đồng. `topProducts` sắp số lượng giảm dần → doanh thu giảm dần → productId; `lowStock` sắp quantity tăng dần → tên sản phẩm.
+  - Khối "Sắp hết hàng" đổi cột "Danh mục" thành "Chi nhánh" và hiện ngưỡng (DTO không có danh mục/ảnh).
+  - Rủi ro hiệu năng: `orders.created_at` chưa có index; đề xuất index `(status, created_at)` ở issue sau (Issue này không cho migration).
+- Consequences: cập nhật `API_CONTRACT.md`, `SCREEN_MAP.md`, `TASK_BOARD.md`; sequence UC17 giữ nguyên.
 - Who approved / PR URL: _(chờ duyệt)_
