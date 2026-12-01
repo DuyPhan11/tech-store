@@ -6,25 +6,27 @@ skinparam sequenceMessageAlign center
 title sd Kiểm tra mã giảm giá (xem trước)
 actor "Khách hàng" as U
 boundary "Màn hình checkout" as UI
-control "CheckoutController" as C
-control "CouponService" as S
-database "Product / CartItem" as Items
-database "Coupon" as Coupons
-database "CouponUsage" as Usages
+control "CouponPreviewController" as C
+control "CouponPreviewService" as S
+control "CouponService" as V
+database "User / CartItem / Product" as Items
+database "Coupon / CouponUsage" as Coupons
 U -> UI: Nhập mã giảm giá
-UI -> C: previewCoupon(code, selectedItems)
-C -> S: previewCoupon(user, request)
-S -> Items: calculateSubtotalOnServer()
+UI -> C: POST /api/checkout/coupon-preview
+C -> S: preview(userId, request)
+S -> Items: Kiểm tra tài khoản không bị khóa
+S -> Items: Tính tạm tính trên server (CART / BUY_NOW)
 S -> Coupons: findByCode(code)
-S -> Usages: hasActiveUsage(user, coupon)
-S -> S: Check hạn, lượt, giá trị đơn
+S -> V: validate(coupon, user, subtotal)
+V -> Coupons: hasActiveUsage(user, coupon)
+V -> V: Kiểm tra kích hoạt, hạn, lượt, giá trị đơn
 alt Mã hợp lệ
-    S -> S: calculateDiscount(subtotal)
+    S -> V: calculateDiscount(coupon, subtotal)
     S --> UI: discount + finalAmount
     UI --> U: Hiển thị số tiền được giảm
 else Không hợp lệ
     S --> UI: invalidCoupon(reason)
     UI --> U: Thông báo lỗi
 end
-note over S,Usages: Xem trước không tăng used_count
+note over S,Coupons: Chỉ đọc: không khóa dữ liệu, không tăng used_count
 @enduml

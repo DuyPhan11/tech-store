@@ -31,6 +31,7 @@ Các quyết định dưới đây phản ánh thiết kế hiện đang dự ki
 | ADR-025 | Hợp đồng thanh toán giả lập `ONLINE_MOCK` khi checkout (UC07) | Approved | API contract, CheckoutRequest, CheckoutServiceImpl, CheckoutPage, CheckoutSuccessPage |
 | ADR-026 | Hợp đồng API đánh giá sản phẩm (UC09): điều kiện đơn COMPLETED, uniqueness và ẩn mềm | Approved | API contract, Review entity/service/controller, ProductDetailPage, UserAccountPage |
 | ADR-027 | Hợp đồng kiểm duyệt đánh giá (UC20): quyền ADMIN, ẩn mềm + audit_logs và trạng thái chuẩn DB | Approved | API contract, SecurityConfig, AdminReviewController/Service, AdminReviewsPage |
+| ADR-028 | Hợp đồng API quản trị người dùng & vai trò (UC15), bảo vệ ADMIN cuối và chặn tài khoản LOCKED ở tầng xác thực | Proposed | API contract, JwtAuthenticationFilter, JwtAuthenticationEntryPoint, AdminUser controller/service, AdminUsersPage |
 
 ### ADR-009 — Tạm triển khai Home Page theo quy trình Code-first
 
@@ -434,3 +435,25 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
   4. `AdminReviewsPage.tsx` bỏ mock, dùng đúng 4 tab trạng thái chuẩn DB (`ALL`, `VISIBLE`, `HIDDEN_BY_OWNER`, `HIDDEN_BY_ADMIN`) và modal nhập lý do ẩn vi phạm.
 - Consequences: cập nhật `API_CONTRACT.md`, `SCREEN_MAP.md`, `SecurityConfig`, `ReviewRepository`, `AdminReview*`, `AdminReviewsPage.tsx`; không đổi schema DB.
 - Who approved / PR URL: Tech Lead (chat duyệt 27/11/2026); PR: _(chưa tạo)_
+
+### ADR-028 — Quản trị người dùng & vai trò (UC15), bảo vệ ADMIN cuối và chặn tài khoản LOCKED
+
+- Date: 02/12/2026 — Trạng thái: **Proposed** (chờ Tech Lead duyệt trên PR).
+- Context:
+  1. Chưa có API quản trị người dùng; `SecurityConfig` đã giới hạn `/api/admin/users/**` cho `ROLE_ADMIN`. `AdminUsersPage.tsx` dùng mock.
+  2. `JwtAuthenticationFilter` nạp lại user từ DB mỗi request (role đổi có hiệu lực ngay) nhưng không kiểm tra `LOCKED`: tài khoản bị khóa còn token cũ vẫn gọi được API bảo vệ — trái BUSINESS_RULES §1. Tech Lead đồng ý (ghi trong Issue) cho FS19 sửa filter để chặn `LOCKED`, không đổi cách sinh/đọc token.
+- Decision đề xuất (theo Issue):
+  1. **Endpoint (chỉ ADMIN):** `GET /api/admin/users?q=&role=&status=&page=&size=` (q khớp họ tên/email/SĐT, không phân biệt hoa thường; `role` ∈ `CUSTOMER|STAFF|ADMIN`; sắp `createdAt` giảm dần; `page` từ 0, `size` mặc định 20, tối đa 100), `GET /api/admin/users/{id}`, `PATCH /api/admin/users/{id}/status { status: ACTIVE|LOCKED }`, `PUT /api/admin/users/{id}/role { role: STAFF|ADMIN }`. Response: `id, fullName, email, phone, avatarUrl, role, status, createdAt, orderCount` (mọi đơn), `totalSpent` (tổng `final_amount` đơn `COMPLETED`). Không trả mật khẩu/hash.
+  2. Mỗi tài khoản đúng 1 role. Đổi role chỉ `STAFF ↔ ADMIN`; tài khoản `CUSTOMER` → `409`. Tạo nhân viên mới thuộc FS20.
+  3. **Tự bảo vệ:** admin không khóa / đổi role chính mình → `409`. Không khóa / hạ quyền `ADMIN ACTIVE` cuối cùng → `409`. Đặt trạng thái/role giống hiện tại → `200`, không đổi, không audit. Không tồn tại → `404`; dữ liệu sai → `400`.
+  4. **LOCKED** không được xác thực ở tầng filter → API bảo vệ trả `403` kèm thông báo tài khoản bị khóa (định dạng `ErrorResponse` chung). API public vẫn dùng được. Không đổi `JwtTokenProvider`, thời hạn token.
+  5. **Audit:** mỗi thay đổi thành công ghi 1 dòng `audit_logs` cùng transaction: `USER_LOCKED | USER_UNLOCKED | USER_ROLE_CHANGED`, `entity_name = users`, `details` JSON trước/sau.
+  6. Không có `DELETE`. Không đổi schema, không migration.
+  7. **Hoãn:** tạo/sửa tài khoản nhân viên + gắn chi nhánh (FS20); admin đặt lại mật khẩu; màn hình lịch sử audit.
+- Chi tiết bổ sung (Claude đề xuất, cần Tech Lead xác nhận):
+  - **Nơi chặn LOCKED:** filter phát hiện token hợp lệ nhưng `!isAccountNonLocked()` thì **không** đặt Authentication và gắn cờ request `techstore.accountLocked`; `JwtAuthenticationEntryPoint` thấy cờ thì trả `403` "Tài khoản của bạn đã bị khóa…" thay vì `401`. Lý do: (a) filter tự trả 403 sẽ chặn cả API public vì frontend gửi token mọi request; (b) xác thực với 0 quyền sẽ lọt qua các URL chỉ yêu cầu `authenticated()`.
+  - **Chống còn 0 ADMIN khi đồng thời:** mọi thao tác ghi trước tiên khóa dòng `roles` = `ROLE_ADMIN` (`PESSIMISTIC_WRITE`) làm khóa tuần tự, rồi khóa dòng user đích, rồi đếm `ADMIN ACTIVE`. Khóa tập admin sau khi đã khóa user đích có thể deadlock khi hai admin hạ quyền nhau; khóa chung là câu lệnh đầu tiên của transaction nên lần đếm sau đó thấy dữ liệu mới nhất cả dưới REPEATABLE READ.
+  - **Role hiển thị** = role cao nhất (`ADMIN > STAFF > CUSTOMER`). Tài khoản có **nhiều role** (dữ liệu bất thường) → đổi role trả `409` ("cần xử lý thủ công"), không tự xóa role thừa. Lọc `role=` khớp tài khoản có role đó.
+  - Kiểm tra "giống hiện tại" chạy trước kiểm tra tự bảo vệ (đặt lại đúng trạng thái của chính mình → `200` không đổi).
+- Consequences: cập nhật `API_CONTRACT.md`, `SCREEN_MAP.md`, `TASK_BOARD.md`; sequence UC15 giữ nguyên (đã có `checkAdminAndSelfProtection`, 403/404/409); vẫn 21 bảng.
+- Who approved / PR URL: _(chờ duyệt)_

@@ -7,14 +7,15 @@ title sd Quản lý chi nhánh
 actor "Admin" as U
 boundary "Màn hình chi nhánh" as UI
 control "AdminBranchController" as C
-control "BranchService" as S
+control "AdminBranchService" as S
 database "Branch" as Branches
 database "Order" as Orders
 U -> UI: Thêm / sửa / đổi trạng thái
-UI -> C: saveBranch(action, data)
-C -> S: saveBranch(request)
+UI -> C: POST|PUT /api/admin/branches\nhoặc PATCH .../{id}/status
+C -> C: @PreAuthorize ROLE_ADMIN
+C -> S: createBranch / updateBranch / updateStatus
 S -> Branches: findByIdForUpdate()
-S -> S: Kiểm tra ROLE_ADMIN và dữ liệu
+S -> S: Kiểm tra dữ liệu
 opt Ngừng hoạt động
     S -> Orders: hasOpenOrders(branchId)
 end

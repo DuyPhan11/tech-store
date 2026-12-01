@@ -2,7 +2,7 @@
 
 > Tài liệu này sinh từ nội dung các shape thực tế của `class-diagram-overview.drawio`. Đây là lớp nghiệp vụ, **không phải danh sách đầy đủ bảng/cột SQL**.
 
-- 19 classes, 9 enums, 23 links trong file .drawio.
+- 20 classes, 9 enums, 24 links trong file .drawio (cập nhật 2026-11-27: thêm AuditLog, Category.parentId + quan hệ cha – con, Brand.country theo code đã triển khai).
 - Sửa layout/nhãn ở file `.drawio` trước; bản `.puml` và tệp này là bản đọc nhanh, cần tái đồng bộ nếu .drawio thay đổi.
 - Khi có xung đột với cấu trúc DB thực tế, kiểm tra SQL/migrations và tạo Issue; không tự suy diễn.
 
@@ -162,6 +162,7 @@
 - `- id: Long`
 - `- name: String`
 - `- slug: String`
+- `- parentId: Long`
 - `- imageUrl: String`
 - `- imagePublicId: String`
 - `- status: ActiveStatus`
@@ -173,6 +174,7 @@
 - `- slug: String`
 - `- logoUrl: String`
 - `- logoPublicId: String`
+- `- country: String`
 - `- status: ActiveStatus`
 - `+ deactivate(): void`
 
@@ -184,6 +186,16 @@
 - `- isPrimary: Boolean`
 - `- displayOrder: Integer`
 - `+ setPrimary(): void`
+
+### AuditLog
+- `- id: Long`
+- `- userId: Long`
+- `- action: String`
+- `- entityName: String`
+- `- entityId: Long`
+- `- details: String`
+- `- ipAddress: String`
+- `- createdAt: LocalDateTime`
 
 ## Các enum
 
@@ -222,3 +234,4 @@
 - `Product` — `ProductImage`
 - `Product` — `Inventory`
 - `Inventory` — `Branch`
+- `Category` — `Category` (danh mục cha 0..1 – danh mục con 0..*)

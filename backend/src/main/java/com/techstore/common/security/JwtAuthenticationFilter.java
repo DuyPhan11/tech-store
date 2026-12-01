@@ -20,6 +20,9 @@ import java.util.stream.Collectors;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** Cờ request: token hợp lệ nhưng tài khoản đang LOCKED (ADR-028). */
+    public static final String ACCOUNT_LOCKED_ATTRIBUTE = "techstore.accountLocked";
+
     private final JwtTokenProvider tokenProvider;
     private final CustomUserDetailsService userDetailsService;
 
@@ -39,6 +42,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                if (!userDetails.isAccountNonLocked()) {
+                    // ADR-028 / BUSINESS_RULES §1: tài khoản LOCKED không được xác thực. Không đặt Authentication;
+                    // gắn cờ để JwtAuthenticationEntryPoint trả 403 "tài khoản bị khóa" cho API bảo vệ.
+                    // API public (permitAll) vẫn chạy bình thường.
+                    request.setAttribute(ACCOUNT_LOCKED_ATTRIBUTE, Boolean.TRUE);
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails,
                         null,

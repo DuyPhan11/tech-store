@@ -222,6 +222,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
+    /** Vi phạm quy tắc quản trị người dùng (UC15, ADR-028) → 409. */
+    @ExceptionHandler(UserManagementConflictException.class)
+    public ResponseEntity<ErrorResponse> handleUserManagementConflict(UserManagementConflictException ex, HttpServletRequest request) {
+        ErrorResponse error = new ErrorResponse(
+            HttpStatus.CONFLICT.value(),
+            "Conflict",
+            ex.getMessage(),
+            request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
     /** Chuyển trạng thái đơn sai luồng / đã bị người khác đổi (UC14, ADR-023) → 409. */
     @ExceptionHandler(OrderStatusConflictException.class)
     public ResponseEntity<ErrorResponse> handleOrderStatusConflict(OrderStatusConflictException ex, HttpServletRequest request) {

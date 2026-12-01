@@ -48,6 +48,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             + "OR LOWER(o.recipientName) LIKE :pattern OR LOWER(o.recipientPhone) LIKE :pattern) GROUP BY o.status")
     List<Object[]> countByStatusForAdmin(@Param("pattern") String pattern);
 
+    /**
+     * Thống kê theo người dùng cho quản trị (UC15, ADR-028): [userId, số đơn (mọi trạng thái),
+     * tổng final_amount của đơn COMPLETED].
+     */
+    @Query("SELECT o.user.id, COUNT(o), SUM(CASE WHEN o.status = :completed THEN o.finalAmount ELSE 0 END) "
+            + "FROM Order o WHERE o.user.id IN :userIds GROUP BY o.user.id")
+    List<Object[]> statsByUserIds(@Param("userIds") Collection<Long> userIds, @Param("completed") OrderStatus completed);
+
     /** Các đơn COMPLETED của user chứa productId và chưa từng tạo review (UC09). */
     @Query("SELECT DISTINCT o FROM Order o JOIN o.items i WHERE o.user.id = :userId AND o.status = 'COMPLETED' "
             + "AND i.product.id = :productId AND NOT EXISTS ("

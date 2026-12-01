@@ -8,19 +8,20 @@ actor "Người dùng" as U
 boundary "Màn hình đăng nhập" as UI
 control "AuthController" as C
 control "AuthService" as S
-database "User" as DB
-database "Role" as Roles
+database "User / Role" as DB
+participant "JwtTokenProvider" as JWT
 U -> UI: Nhập email/SĐT và mật khẩu
-UI -> C: login(request)
+UI -> C: POST /api/auth/login
 C -> S: login(request)
-S -> DB: findByEmailOrPhone()
-S -> S: Kiểm tra BCrypt và ACTIVE
-alt Thông tin hợp lệ
-    S -> Roles: findRoles(user)
-    S -> S: generateToken(user, roles)
+S -> DB: findByEmailOrPhone(identifier)
+S -> S: So khớp mật khẩu BCrypt
+S -> S: Kiểm tra trạng thái LOCKED
+alt Thông tin hợp lệ, tài khoản ACTIVE
+    S -> JWT: generateToken(user, roles)
+    JWT --> S: JWT (hiệu lực 24 giờ)
     S --> UI: 200 OK + token
-    UI --> U: Điều hướng Admin / Staff / Customer
-else Sai mật khẩu / tài khoản LOCKED
+    UI --> U: Admin/Staff vào /admin, Customer về trang chủ
+else Sai thông tin / tài khoản LOCKED
     S --> UI: 401 / 403
     UI --> U: Thông báo lỗi
 end

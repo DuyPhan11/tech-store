@@ -12,24 +12,29 @@ database "EmailVerification" as OTP
 participant "EmailService" as Mail
 database "User / Role / Cart" as DB
 U -> UI: Yêu cầu mã OTP
-UI -> C: sendOtp(email)
-C -> S: sendOtp(email)
-S -> DB: checkEmail(email)
-S -> OTP: saveOtp(6 số, 5 phút)
-S -> Mail: sendOtp(email)
+UI -> C: POST /register/request-otp
+C -> S: requestRegisterOtp(email)
+S -> DB: existsByEmail(email)
+S -> OTP: Kiểm tra thời gian chờ 60 giây
+S -> OTP: saveOtp(BCrypt hash, 5 phút)
+S -> Mail: sendRegistrationOtp(email, otp)
 Mail --> U: Email chứa OTP
 U -> UI: Nhập thông tin và OTP
-UI -> C: register(request)
+UI -> C: POST /register/verify-otp
 C -> S: register(request)
-S -> OTP: verifyOtp(email, otp)
-S -> DB: checkEmailAndPhone()
+S -> DB: existsByEmail / existsByPhone
+S -> OTP: findLatestUnused(email)
+S -> S: Kiểm tra hạn và so khớp OTP
 alt Hợp lệ
-    S -> DB: saveUser(BCrypt, CUSTOMER)
-    S -> DB: createCart(user)
-    S -> OTP: markUsed()
+    group Transaction
+        S -> OTP: markUsed()
+        S -> DB: saveUser(BCrypt, ROLE_CUSTOMER)
+        S -> DB: createCart(user)
+    end
+    S -> S: generateToken(user)
     S --> UI: 201 Created + token
     UI --> U: Đăng ký thành công
-else Không hợp lệ
+else Trùng email/SĐT, OTP sai hoặc hết hạn
     S --> UI: 400 / 409
     UI --> U: Thông báo lỗi
 end
