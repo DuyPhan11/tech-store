@@ -42,6 +42,25 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<User> searchForAdmin(@Param("pattern") String pattern, @Param("roleName") String roleName,
                               @Param("status") UserStatus status, Pageable pageable);
 
+    /**
+     * Danh sách nhân viên (UC16, ADR-029): tài khoản có một trong {@code roleNames} (ROLE_STAFF/ROLE_ADMIN),
+     * lọc từ khóa (pattern lowercase %...%), chi nhánh và trạng thái (null = bỏ qua).
+     */
+    @Query(value = "SELECT u FROM User u WHERE "
+            + "EXISTS (SELECT 1 FROM User u2 JOIN u2.roles r WHERE u2.id = u.id AND r.name IN :roleNames) "
+            + "AND (:pattern IS NULL OR LOWER(u.fullName) LIKE :pattern OR LOWER(u.email) LIKE :pattern OR LOWER(u.phone) LIKE :pattern) "
+            + "AND (:branchId IS NULL OR u.branchId = :branchId) "
+            + "AND (:status IS NULL OR u.status = :status)",
+            countQuery = "SELECT COUNT(u) FROM User u WHERE "
+            + "EXISTS (SELECT 1 FROM User u2 JOIN u2.roles r WHERE u2.id = u.id AND r.name IN :roleNames) "
+            + "AND (:pattern IS NULL OR LOWER(u.fullName) LIKE :pattern OR LOWER(u.email) LIKE :pattern OR LOWER(u.phone) LIKE :pattern) "
+            + "AND (:branchId IS NULL OR u.branchId = :branchId) "
+            + "AND (:status IS NULL OR u.status = :status)")
+    Page<User> searchStaff(@Param("roleNames") java.util.Collection<String> roleNames, @Param("pattern") String pattern,
+                           @Param("branchId") Long branchId, @Param("status") UserStatus status, Pageable pageable);
+
+    boolean existsByEmailIgnoreCase(String email);
+
     /** Khóa dòng user đích khi đổi trạng thái/role (ADR-028). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :id")

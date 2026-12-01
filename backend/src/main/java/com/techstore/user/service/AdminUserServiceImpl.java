@@ -5,6 +5,8 @@ import com.techstore.common.exception.CatalogResourceNotFoundException;
 import com.techstore.common.exception.UserManagementConflictException;
 import com.techstore.order.entity.OrderStatus;
 import com.techstore.order.repository.OrderRepository;
+import com.techstore.product.entity.Branch;
+import com.techstore.product.repository.BranchRepository;
 import com.techstore.user.dto.admin.AdminUserPageResponse;
 import com.techstore.user.dto.admin.AdminUserResponse;
 import com.techstore.user.entity.Role;
@@ -44,13 +46,16 @@ public class AdminUserServiceImpl implements AdminUserService {
     private final RoleRepository roleRepository;
     private final OrderRepository orderRepository;
     private final AuditLogService auditLogService;
+    private final BranchRepository branchRepository;
 
     public AdminUserServiceImpl(UserRepository userRepository, RoleRepository roleRepository,
-                                OrderRepository orderRepository, AuditLogService auditLogService) {
+                                OrderRepository orderRepository, AuditLogService auditLogService,
+                                BranchRepository branchRepository) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.orderRepository = orderRepository;
         this.auditLogService = auditLogService;
+        this.branchRepository = branchRepository;
     }
 
     // ===================== Đọc =====================
@@ -107,11 +112,24 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setStatus(target);
         User saved = userRepository.saveAndFlush(user);
 
+        // UC16 (ADR-029): khóa người đang làm quản lý chi nhánh → gỡ quản lý cùng transaction (khóa user → chi nhánh)
+        List<Long> clearedBranches = new java.util.ArrayList<>();
+        if (target == UserStatus.LOCKED) {
+            for (Branch managed : branchRepository.findByManagerIdForUpdate(saved.getId())) {
+                managed.setManagerId(null);
+                branchRepository.save(managed);
+                clearedBranches.add(managed.getId());
+            }
+        }
+
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("email", saved.getEmail());
         details.put("role", displayRole(saved));
         details.put("fromStatus", from.name());
         details.put("toStatus", target.name());
+        if (!clearedBranches.isEmpty()) {
+            details.put("clearedManagerOfBranchIds", clearedBranches);
+        }
         auditLogService.record(actorUserId, target == UserStatus.LOCKED ? "USER_LOCKED" : "USER_UNLOCKED",
                 "users", saved.getId(), details);
         return toResponse(saved, loadStats(List.of(targetId)).get(targetId));
@@ -139,6 +157,10 @@ public class AdminUserServiceImpl implements AdminUserService {
             throw new UserManagementConflictException("Không thể đổi vai trò tài khoản khách hàng; chỉ đổi giữa Nhân viên và Quản trị viên");
         }
         String fromRole = displayRole(user);
+        // UC16 (ADR-029): STAFF bắt buộc có chi nhánh → hạ ADMIN xuống STAFF khi chưa gán chi nhánh bị chặn
+        if (ROLE_STAFF.equals(targetRoleName) && user.getBranchId() == null) {
+            throw new UserManagementConflictException("Tài khoản chưa thuộc chi nhánh nào — cần gán chi nhánh trước khi chuyển sang Nhân viên");
+        }
         if (ROLE_STAFF.equals(targetRoleName) && hasRole(user, ROLE_ADMIN) && user.getStatus() == UserStatus.ACTIVE
                 && userRepository.countByRoleNameAndStatus(ROLE_ADMIN, UserStatus.ACTIVE) <= 1) {
             throw new UserManagementConflictException("Không thể hạ quyền quản trị viên đang hoạt động cuối cùng của hệ thống");

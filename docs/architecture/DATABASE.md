@@ -24,6 +24,7 @@
 |---|---|---|
 | `database/migrations/01_add_parent_id_to_categories.sql` | `categories.parent_id` tự tham chiếu | ADR-017 |
 | `database/migrations/02_add_country_to_brands.sql` | `brands.country VARCHAR(100) NULL` — quốc gia xuất xứ thương hiệu (Admin Catalog UC12) | ADR-018 (A5) |
+| `database/migrations/03_add_staff_branch_and_branch_manager.sql` | `users.branch_id BIGINT NULL` (FK `branches`) — chi nhánh công tác của nhân viên; `branches.manager_id BIGINT NULL` (FK `users`) — người quản lý chi nhánh (UC16) | ADR-029 |
 
 ## Entity bổ sung không đổi schema
 - `audit_logs` → entity `com.techstore.common.audit.AuditLog` + `AuditLogService` (UC18, ADR-021). Map đúng các cột hiện có; `user_id` lưu id người thực hiện (không có FK trong schema).

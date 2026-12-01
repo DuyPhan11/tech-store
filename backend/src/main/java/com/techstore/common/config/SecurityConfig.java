@@ -83,7 +83,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/branches/**", "/api/admin/users/**",
                         "/api/admin/categories", "/api/admin/categories/**",
                         "/api/admin/brands", "/api/admin/brands/**",
-                        "/api/admin/reviews", "/api/admin/reviews/**").hasRole("ADMIN")
+                        "/api/admin/reviews", "/api/admin/reviews/**",
+                        // UC16 (ADR-029): quản lý nhân viên chỉ ADMIN
+                        "/api/admin/staff", "/api/admin/staff/**").hasRole("ADMIN")
                 // Staff & Admin endpoints (ROLE_ADMIN kế thừa ROLE_STAFF qua RoleHierarchy)
                 .requestMatchers("/api/admin/**").hasRole("STAFF")
                 // Customer endpoints (yêu cầu đúng ROLE_CUSTOMER)

@@ -25,9 +25,11 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_url VARCHAR(1024) NULL,
   avatar_public_id VARCHAR(255) NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  branch_id BIGINT NULL, -- UC16/ADR-029: chi nhánh công tác của nhân viên (FK thêm sau khi tạo branches)
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  KEY idx_users_branch_id (branch_id),
   UNIQUE KEY uq_users_email (email),
   UNIQUE KEY uq_users_phone (phone),
   CONSTRAINT ck_users_status CHECK (status IN ('ACTIVE', 'LOCKED'))
@@ -136,11 +138,17 @@ CREATE TABLE IF NOT EXISTS branches (
   phone VARCHAR(20) NULL,
   address VARCHAR(255) NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  manager_id BIGINT NULL, -- UC16/ADR-029: người quản lý chi nhánh
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  CONSTRAINT ck_branches_status CHECK (status IN ('ACTIVE','INACTIVE'))
+  KEY idx_branches_manager_id (manager_id),
+  CONSTRAINT ck_branches_status CHECK (status IN ('ACTIVE','INACTIVE')),
+  CONSTRAINT fk_branches_manager FOREIGN KEY (manager_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
+
+-- users được tạo trước branches nên FK users.branch_id thêm tại đây (UC16, ADR-029; migration 03)
+ALTER TABLE users ADD CONSTRAINT fk_users_branch FOREIGN KEY (branch_id) REFERENCES branches(id);
 
 -- 10. Products: managed by Staff/Admin
 CREATE TABLE IF NOT EXISTS products (

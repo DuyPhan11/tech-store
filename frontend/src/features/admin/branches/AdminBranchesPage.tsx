@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { adminBranchApi } from '../../../lib/api/adminBranchApi'
+import { adminStaffApi } from '../../../lib/api/adminStaffApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import type { AdminStaff } from '../staff/adminStaffTypes'
 import { PHONE_PATTERN, extractCity, type AdminBranch, type BranchStatus } from './adminBranchTypes'
 import styles from '../Admin.module.css'
 
@@ -34,6 +36,13 @@ export function AdminBranchesPage() {
 
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
+
+  // Modal đặt quản lý chi nhánh (UC16)
+  const [managerBranch, setManagerBranch] = useState<AdminBranch | null>(null)
+  const [managerCandidates, setManagerCandidates] = useState<AdminStaff[] | null>(null)
+  const [managerChoice, setManagerChoice] = useState('')
+  const [managerError, setManagerError] = useState('')
+  const [savingManager, setSavingManager] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -131,6 +140,41 @@ export function AdminBranchesPage() {
     }
   }
 
+  // ---------------- Quản lý chi nhánh (UC16, ADR-029) ----------------
+
+  const openManager = (branch: AdminBranch) => {
+    setManagerBranch(branch)
+    setManagerChoice(branch.managerId != null ? String(branch.managerId) : '')
+    setManagerError('')
+    setPageError('')
+    setManagerCandidates(null)
+    adminStaffApi.list({ branchId: branch.id, status: 'ACTIVE', size: 100 })
+      .then(page => setManagerCandidates(page.items))
+      .catch(err => setManagerError(errorMessage(err)))
+  }
+
+  const closeManager = () => {
+    if (savingManager) return
+    setManagerBranch(null)
+  }
+
+  const handleSaveManager = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!managerBranch || savingManager) return
+    setSavingManager(true)
+    setManagerError('')
+    try {
+      const saved = await adminBranchApi.setManager(managerBranch.id, managerChoice ? Number(managerChoice) : null)
+      setBranches(prev => prev.map(b => (b.id === saved.id ? saved : b)))
+      setManagerBranch(null)
+      setToast(saved.managerName ? `Đã đặt ${saved.managerName} làm quản lý ${saved.name}!` : `Đã gỡ quản lý ${saved.name}!`)
+    } catch (err) {
+      setManagerError(errorMessage(err))
+    } finally {
+      setSavingManager(false)
+    }
+  }
+
   const isReady = loadState.status === 'ready'
 
   return (
@@ -169,6 +213,7 @@ export function AdminBranchesPage() {
               <th>Địa chỉ showroom</th>
               <th>Tỉnh / Thành phố</th>
               <th>Hotline</th>
+              <th>Quản lý chi nhánh</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
@@ -176,14 +221,14 @@ export function AdminBranchesPage() {
           <tbody>
             {loadState.status === 'loading' && (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
                   Đang tải danh sách chi nhánh...
                 </td>
               </tr>
             )}
             {isReady && branches.length === 0 && (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
                   Chưa có chi nhánh nào.
                 </td>
               </tr>
@@ -196,6 +241,7 @@ export function AdminBranchesPage() {
                 <td>{b.address}</td>
                 <td>{extractCity(b.address)}</td>
                 <td>{b.phone ? <code>{b.phone}</code> : '—'}</td>
+                <td>{b.managerName ?? <span style={{ color: 'var(--ts-color-muted)' }}>Chưa có</span>}</td>
                 <td>
                   <span className={`${styles.badge} ${b.status === 'ACTIVE' ? styles.badgeActive : styles.badgeInactive}`}>
                     {b.status === 'ACTIVE' ? 'Đang mở cửa' : 'Tạm dừng hoạt động'}
@@ -205,6 +251,9 @@ export function AdminBranchesPage() {
                   <div className={styles.actionGroup}>
                     <button type="button" className={styles.actionBtn} onClick={() => openEdit(b)}>
                       Sửa
+                    </button>
+                    <button type="button" className={styles.actionBtn} onClick={() => openManager(b)}>
+                      Đặt quản lý
                     </button>
                     <button
                       type="button"
@@ -296,6 +345,59 @@ export function AdminBranchesPage() {
                 </button>
                 <button type="submit" className={styles.pillPrimaryBtn} disabled={submitting}>
                   {submitting ? 'Đang lưu...' : 'Lưu chi nhánh'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal đặt quản lý chi nhánh (UC16, ADR-029) */}
+      {managerBranch && (
+        <div className={styles.modalOverlay} onClick={closeManager}>
+          <div
+            className={styles.modalWindow}
+            onClick={e => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="manager-modal-title"
+          >
+            <div className={styles.modalHeader}>
+              <h2 id="manager-modal-title">Quản lý chi nhánh — {managerBranch.name}</h2>
+              <button type="button" className={styles.closeModalBtn} onClick={closeManager} aria-label="Đóng">
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSaveManager}>
+              <div className={styles.modalBody}>
+                {managerError && <div className={styles.errorNotice} role="alert">{managerError}</div>}
+                <p className={styles.subText}>
+                  Chỉ nhân viên / quản trị viên đang hoạt động thuộc chi nhánh này mới được chọn. Gán nhân viên vào chi nhánh ở trang Nhân viên.
+                </p>
+                <div className={styles.formGroup}>
+                  <label htmlFor="branch-manager">Người quản lý</label>
+                  <select
+                    id="branch-manager"
+                    value={managerChoice}
+                    onChange={e => setManagerChoice(e.target.value)}
+                    disabled={managerCandidates === null || savingManager}
+                  >
+                    <option value="">— Không có quản lý —</option>
+                    {(managerCandidates ?? []).map(s => (
+                      <option key={s.id} value={String(s.id)}>{s.fullName} ({s.email})</option>
+                    ))}
+                  </select>
+                  {managerCandidates !== null && managerCandidates.length === 0 && (
+                    <span className={styles.subText}>Chi nhánh chưa có nhân viên đang hoạt động.</span>
+                  )}
+                </div>
+              </div>
+              <div className={styles.modalFooter}>
+                <button type="button" className={styles.actionBtn} onClick={closeManager} disabled={savingManager}>
+                  Hủy bỏ
+                </button>
+                <button type="submit" className={styles.pillPrimaryBtn} disabled={savingManager || managerCandidates === null}>
+                  {savingManager ? 'Đang lưu...' : 'Lưu quản lý'}
                 </button>
               </div>
             </form>

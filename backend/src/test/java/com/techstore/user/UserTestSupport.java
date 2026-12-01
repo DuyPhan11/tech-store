@@ -1,5 +1,6 @@
 package com.techstore.user;
 
+import com.techstore.product.repository.BranchRepository;
 import com.techstore.user.entity.Role;
 import com.techstore.user.entity.User;
 import com.techstore.user.entity.UserStatus;
@@ -22,11 +23,14 @@ public class UserTestSupport {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final BranchRepository branchRepository;
 
-    public UserTestSupport(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
+    public UserTestSupport(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder,
+                           BranchRepository branchRepository) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.branchRepository = branchRepository;
     }
 
     /** roleName dạng "ROLE_STAFF"; tên chứa {@code tag} để lọc theo q. */
@@ -40,6 +44,10 @@ public class UserTestSupport {
         u.setPassword(passwordEncoder.encode(PASSWORD));
         u.setStatus(UserStatus.ACTIVE);
         u.setRoles(new HashSet<>(Set.of(role)));
+        // UC16 (ADR-029, operator chọn): STAFF/ADMIN luôn thuộc một chi nhánh — gán chi nhánh demo ACTIVE
+        if (!"ROLE_CUSTOMER".equals(roleName)) {
+            u.setBranchId(branchRepository.findFirstByNameOrderByIdAsc("Chi nhánh Quận 1").orElseThrow().getId());
+        }
         return userRepository.saveAndFlush(u);
     }
 

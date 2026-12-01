@@ -35,6 +35,10 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
+    /** Chi nhánh công tác của nhân viên (UC16, ADR-029; migration 03). Lưu dạng id để filter bảo mật không nạp chi nhánh. */
+    @Column(name = "branch_id")
+    private Long branchId;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
         name = "user_roles",
@@ -50,6 +54,14 @@ public class User {
     private LocalDateTime updatedAt;
 
     public User() {
+    }
+
+    public Long getBranchId() {
+        return branchId;
+    }
+
+    public void setBranchId(Long branchId) {
+        this.branchId = branchId;
     }
 
     @PrePersist

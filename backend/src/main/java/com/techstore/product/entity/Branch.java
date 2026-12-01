@@ -24,6 +24,10 @@ public class Branch {
     @Column(nullable = false, length = 20)
     private ActiveStatus status = ActiveStatus.ACTIVE;
 
+    /** Người quản lý chi nhánh (UC16, ADR-029; migration 03) — id user STAFF/ADMIN thuộc chi nhánh này. */
+    @Column(name = "manager_id")
+    private Long managerId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -31,6 +35,14 @@ public class Branch {
     private LocalDateTime updatedAt;
 
     public Branch() {
+    }
+
+    public Long getManagerId() {
+        return managerId;
+    }
+
+    public void setManagerId(Long managerId) {
+        this.managerId = managerId;
     }
 
     public Branch(String name, String phone, String address, ActiveStatus status) {

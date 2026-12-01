@@ -10,6 +10,9 @@ export interface AdminBranch {
   status: BranchStatus
   createdAt: string
   updatedAt: string
+  /** UC16 (ADR-029): người quản lý chi nhánh, null nếu chưa có. */
+  managerId?: number | null
+  managerName?: string | null
 }
 
 export interface AdminBranchPayload {

@@ -32,6 +32,7 @@ Các quyết định dưới đây phản ánh thiết kế hiện đang dự ki
 | ADR-026 | Hợp đồng API đánh giá sản phẩm (UC09): điều kiện đơn COMPLETED, uniqueness và ẩn mềm | Approved | API contract, Review entity/service/controller, ProductDetailPage, UserAccountPage |
 | ADR-027 | Hợp đồng kiểm duyệt đánh giá (UC20): quyền ADMIN, ẩn mềm + audit_logs và trạng thái chuẩn DB | Approved | API contract, SecurityConfig, AdminReviewController/Service, AdminReviewsPage |
 | ADR-028 | Hợp đồng API quản trị người dùng & vai trò (UC15), bảo vệ ADMIN cuối và chặn tài khoản LOCKED ở tầng xác thực | Proposed | API contract, JwtAuthenticationFilter, JwtAuthenticationEntryPoint, AdminUser controller/service, AdminUsersPage |
+| ADR-029 | Quản lý nhân viên (UC16): users.branch_id, branches.manager_id (migration 03), API /api/admin/staff và quản lý chi nhánh | Proposed | Migration 03, schema, SecurityConfig, AdminStaff controller/service, AdminUserServiceImpl, AdminBranch*, AdminStaffPage, AdminBranchesPage |
 
 ### ADR-009 — Tạm triển khai Home Page theo quy trình Code-first
 
@@ -456,4 +457,30 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
   - **Role hiển thị** = role cao nhất (`ADMIN > STAFF > CUSTOMER`). Tài khoản có **nhiều role** (dữ liệu bất thường) → đổi role trả `409` ("cần xử lý thủ công"), không tự xóa role thừa. Lọc `role=` khớp tài khoản có role đó.
   - Kiểm tra "giống hiện tại" chạy trước kiểm tra tự bảo vệ (đặt lại đúng trạng thái của chính mình → `200` không đổi).
 - Consequences: cập nhật `API_CONTRACT.md`, `SCREEN_MAP.md`, `TASK_BOARD.md`; sequence UC15 giữ nguyên (đã có `checkAdminAndSelfProtection`, 403/404/409); vẫn 21 bảng.
+- Who approved / PR URL: _(chờ duyệt)_
+
+### ADR-029 — Quản lý nhân viên (UC16): gắn chi nhánh, người quản lý chi nhánh và API `/api/admin/staff`
+
+- Date: 02/12/2026 — Trạng thái: **Proposed** (chờ Tech Lead duyệt trên PR; thay đổi DB đã được Tech Lead duyệt trong Issue).
+- Context:
+  1. `users` không có `branch_id`, `branches` không có người quản lý; ADR-020 đã hoãn liên kết nhân viên – chi nhánh và cột "Quản lý chi nhánh" sang FS20.
+  2. UC15 (ADR-028) đã có khóa/mở khóa và đổi role STAFF ↔ ADMIN (tự bảo vệ, ADMIN ACTIVE cuối, khóa tuần tự `roles(ROLE_ADMIN)`, audit).
+  3. `/api/admin/staff` chưa có rule riêng nên đang rơi vào `/api/admin/**` = STAFF. `AdminStaffPage.tsx` dùng mock (trạng thái `INACTIVE` lệch DB, chọn chi nhánh theo tên).
+- Decision đề xuất (theo Issue):
+  1. **DB — migration 03** (`database/migrations/03_add_staff_branch_and_branch_manager.sql`): `users.branch_id BIGINT NULL` (FK `branches`), `branches.manager_id BIGINT NULL` (FK `users`), kèm index; chỉ ADD COLUMN, không đổi dữ liệu. Schema gốc + `DATABASE.md` + ERD cập nhật đồng bộ; vẫn 21 bảng.
+  2. **Endpoint (chỉ ADMIN):** `GET /api/admin/staff?q=&role=&branchId=&status=&page=&size=` (tài khoản `ROLE_STAFF`/`ROLE_ADMIN`; sắp `createdAt` giảm dần; `page` từ 0, `size` mặc định 20, tối đa 100), `GET /api/admin/staff/{id}`, `POST /api/admin/staff` (201), `PUT /api/admin/staff/{id} { fullName, phone, branchId }`. Response: `id, fullName, email, phone, role, status, branchId, branchName, isBranchManager, createdAt` — không có mật khẩu. Khóa/mở khóa và đổi role dùng lại API UC15.
+  3. **Validation:** email đúng định dạng (trim + lowercase); SĐT `^(0|\+84)[0-9]{9,10}$` (như `RegisterRequest`); họ tên 1–100; mật khẩu 8–100 ký tự có cả chữ và số, lưu BCrypt, không trả về, không ghi audit/log. Email/SĐT đã tồn tại (kể cả của khách) → `409`; không đổi email ở PUT; dữ liệu sai → `400`; không tồn tại / không phải nhân viên → `404`.
+  4. **Chi nhánh:** STAFF bắt buộc `branchId` (thiếu → `400`); ADMIN có thể null. Chỉ gán chi nhánh tồn tại (→ `404`) và `ACTIVE` (→ `409`). Nhân viên đang ở chi nhánh đã chuyển `INACTIVE` giữ nguyên. UC15: `STAFF → ADMIN` giữ `branch_id`; `ADMIN → STAFF` khi `branch_id` null → `409` ("cần gán chi nhánh trước").
+  5. **Quản lý chi nhánh:** `PUT /api/admin/branches/{id}/manager { managerId | null }` (ADMIN); người quản lý phải là STAFF/ADMIN `ACTIVE` có `branch_id` = chi nhánh đó (→ `409`). Chuyển chi nhánh hoặc bị khóa (UC15) khi đang là quản lý → `manager_id = null` cùng transaction. Response chi nhánh (UC19) thêm `managerId`, `managerName`.
+  6. **Đồng thời:** khóa dòng user khi sửa, khóa dòng branch khi đặt quản lý; tạo trùng email/SĐT đồng thời → một bên `409` (bắt vi phạm unique).
+  7. **Audit** cùng transaction: `STAFF_CREATED`, `STAFF_UPDATED` (trước/sau, không mật khẩu), `BRANCH_MANAGER_CHANGED`.
+  8. `DemoDataInitializer` gán `staff@techstore.vn` vào chi nhánh demo đầu tiên nếu `branch_id` đang null.
+  9. **Hoãn:** nhân viên chỉ thấy đơn/kho/dashboard của chi nhánh mình; đổi mật khẩu trong hồ sơ cho nhân viên; xóa nhân viên.
+- Chi tiết bổ sung (Claude đề xuất, cần Tech Lead xác nhận):
+  - Entity map `users.branch_id` / `branches.manager_id` thành trường id (không `@ManyToOne`) để filter bảo mật không nạp chi nhánh mỗi request và tránh quan hệ vòng.
+  - **Thứ tự khóa toàn hệ thống:** (UC15: `roles(ROLE_ADMIN)` →) **user → branch**. Đặt quản lý khóa ứng viên trước rồi khóa chi nhánh; sửa/khóa nhân viên khóa user rồi chi nhánh cũ khi cần gỡ quản lý → không vòng chờ.
+  - Gỡ quản lý tự động ghi vào `details` của audit chính (`STAFF_UPDATED` hoặc `USER_LOCKED`: `clearedManagerOfBranchId`).
+  - Schema gốc: `users` được tạo trước `branches`, nên FK `users.branch_id` thêm bằng `ALTER TABLE` ngay sau khi tạo `branches`.
+  - **Test UC15 (operator chọn):** quy tắc 4 làm các test UC15 tạo STAFF/ADMIN không chi nhánh rồi hạ quyền bị `409`; chỉ sửa fixture `UserTestSupport.newUser` để STAFF/ADMIN có sẵn chi nhánh demo ACTIVE, không đổi assertion/kịch bản test.
+- Consequences: cập nhật `API_CONTRACT.md` (Admin Staff, Admin Branches), `DATABASE.md`, `SCREEN_MAP.md`, `TASK_BOARD.md`, ERD; `scripts/validate_diagrams.py` đang đếm cứng số FK (vốn đã lệch từ trước) sẽ cần cập nhật bởi chủ script.
 - Who approved / PR URL: _(chờ duyệt)_

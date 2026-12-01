@@ -91,6 +91,25 @@ public class DemoDataInitializer implements CommandLineRunner {
 
         log.info("Khởi tạo mã giảm giá demo (UC13, ADR-022)...");
         initCoupons();
+
+        assignDemoStaffBranch();
+    }
+
+    /**
+     * UC16 (ADR-029): STAFF bắt buộc có chi nhánh. Gán staff@techstore.vn vào chi nhánh demo đầu tiên
+     * CHỈ khi branch_id đang null — không ghi đè chi nhánh người dùng đã chọn.
+     */
+    private void assignDemoStaffBranch() {
+        userRepository.findByEmail("staff@techstore.vn").ifPresent(staff -> {
+            if (staff.getBranchId() == null) {
+                branchRepository.findFirstByNameOrderByIdAsc("Chi nhánh Quận 1").ifPresent(branch -> {
+                    // Entity đang được quản lý trong transaction của run() → dirty checking tự lưu.
+                    // Không gọi save(): merge sẽ đụng vào Set.of(...) bất biến của roles vừa seed.
+                    staff.setBranchId(branch.getId());
+                    log.info("Gán tài khoản demo STAFF vào {}", branch.getName());
+                });
+            }
+        });
     }
 
     /** Coupon demo (ADR-022, operator chọn). Chỉ tạo khi mã chưa tồn tại; không ghi đè chỉnh sửa của người dùng. */

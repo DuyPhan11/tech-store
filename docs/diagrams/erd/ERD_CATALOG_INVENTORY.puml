@@ -37,6 +37,7 @@ entity "branches" as branches {
     phone : VARCHAR(20)
     address : VARCHAR(255)  (required)
     status : VARCHAR(20)  (required)
+    manager_id : BIGINT <<FK>>
     created_at : DATETIME  (required)
     updated_at : DATETIME  (required)
 }

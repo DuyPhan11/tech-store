@@ -63,6 +63,9 @@
 | Admin users (UC15) | GET | `/api/admin/users/{id}` | Admin |
 | Admin users (UC15) | PATCH | `/api/admin/users/{id}/status` | Admin |
 | Admin users (UC15) | PUT | `/api/admin/users/{id}/role` | Admin |
+| Admin staff (UC16) | GET/POST | `/api/admin/staff` | Admin |
+| Admin staff (UC16) | GET/PUT | `/api/admin/staff/{id}` | Admin |
+| Admin branches (UC16) | PUT | `/api/admin/branches/{id}/manager` | Admin |
 
 ## Auth DTO tham chiếu (UC01 - Đã triển khai)
 
@@ -267,6 +270,27 @@
 - Chung: `reason` ≤255; chi nhánh `INACTIVE` (adjust, nguồn hoặc đích) → `400`; sản phẩm/chi nhánh không tồn tại → `404`. Thao tác khóa sản phẩm rồi các dòng tồn (`PESSIMISTIC_WRITE`, TRANSFER theo `branchId` tăng dần). Mỗi thao tác thành công ghi 1 dòng `audit_logs` (`INVENTORY_INBOUND|OUTBOUND|SET|TRANSFER`).
 - `minStockAlert` chỉ đọc trong UC18.
 
+## Admin Staff DTO (UC16 - ADR-029, Proposed)
+
+- Quyền: chỉ `ROLE_ADMIN` (`ROLE_STAFF`/`ROLE_CUSTOMER` → `403`, không token → `401`). Không có `DELETE`. Khóa/mở khóa và đổi role dùng `PATCH /api/admin/users/{id}/status`, `PUT /api/admin/users/{id}/role` (UC15).
+- `GET /api/admin/staff?q=&role={STAFF|ADMIN}&branchId=&status={ACTIVE|LOCKED}&page={0..}&size={1..100}` → `{ items, page, size, totalElements, totalPages }`; chỉ tài khoản có `ROLE_STAFF`/`ROLE_ADMIN`; `q` khớp một phần họ tên/email/SĐT; sắp `createdAt` giảm dần; giá trị lọc sai → `400`.
+- `AdminStaffResponse` (không có mật khẩu/hash):
+  ```json
+  { "id": 2, "fullName": "Nhân viên Cửa hàng", "email": "staff@techstore.vn", "phone": "0902345678",
+    "role": "STAFF", "status": "ACTIVE", "branchId": 1, "branchName": "Chi nhánh Quận 1",
+    "isBranchManager": false, "createdAt": "2026-11-17T10:00:00" }
+  ```
+- `GET /api/admin/staff/{id}` → `AdminStaffResponse`; không tồn tại hoặc không phải nhân viên → `404`.
+- `POST /api/admin/staff` (`201`):
+  ```json
+  { "fullName": "Trần Văn B", "email": "b.tran@techstore.vn", "phone": "0912345678",
+    "password": "Matkhau123", "role": "STAFF", "branchId": 1 }
+  ```
+  email trim + lowercase, đúng định dạng; SĐT `^(0|\+84)[0-9]{9,10}$`; họ tên 1–100; mật khẩu 8–100 có cả chữ và số (BCrypt). Email/SĐT đã tồn tại (kể cả khách) → `409`. `role` ∈ `STAFF|ADMIN`. STAFF thiếu `branchId` → `400`; chi nhánh không tồn tại → `404`, `INACTIVE` → `409`. Tài khoản mới `ACTIVE`.
+- `PUT /api/admin/staff/{id}` body `{ "fullName", "phone", "branchId" }` (không đổi email/mật khẩu/role) → `AdminStaffResponse`; cùng quy tắc chi nhánh (STAFF bắt buộc; đổi sang chi nhánh khác phải `ACTIVE`; giữ nguyên chi nhánh cũ dù đã `INACTIVE` được). Đang là quản lý chi nhánh cũ mà chuyển chi nhánh → tự gỡ quản lý.
+- Audit: `STAFF_CREATED`, `STAFF_UPDATED` (trước/sau, không mật khẩu). Sửa khóa dòng user (`PESSIMISTIC_WRITE`); tạo trùng đồng thời → một bên `409`.
+- Ảnh hưởng UC15: `PUT /api/admin/users/{id}/role` `ADMIN → STAFF` khi tài khoản chưa có chi nhánh → `409`; khóa tài khoản đang là quản lý chi nhánh → tự gỡ quản lý (ghi trong `details` của `USER_LOCKED`).
+
 ## Admin Users DTO (UC15 - ADR-028, Proposed)
 
 - Quyền: chỉ `ROLE_ADMIN` (`ROLE_STAFF`/`ROLE_CUSTOMER` → `403`, không token → `401`). **Không có `DELETE`** (→ `405`).
@@ -359,6 +383,7 @@
 - `PATCH /api/admin/branches/{id}/status`: body `{ "status": "ACTIVE" | "INACTIVE" }` (giá trị khác → `400`). Chuyển `INACTIVE` khi còn đơn `PENDING`/`CONFIRMED`/`SHIPPING` → `409` ("Chi nhánh còn N đơn hàng chưa hoàn tất"); chỉ còn đơn `COMPLETED`/`CANCELLED` → `200`. Thao tác khóa chi nhánh (`PESSIMISTIC_WRITE`).
 - Chi nhánh `INACTIVE` không nhận checkout mới (`POST /api/checkout` → `400`, đã có từ UC07) và không được tính vào tồn kho công khai.
 - "Tỉnh / Thành phố" trên UI được tách từ `address` ở frontend; không có field API riêng.
+- **UC16 (ADR-029):** response chi nhánh thêm `managerId`, `managerName` (null nếu chưa có). `PUT /api/admin/branches/{id}/manager` body `{ "managerId": 5 }` hoặc `{ "managerId": null }` (gỡ) → `AdminBranchResponse`; người quản lý phải là STAFF/ADMIN `ACTIVE` thuộc đúng chi nhánh đó (khác → `409`); chi nhánh / người không tồn tại → `404`. Ghi audit `BRANCH_MANAGER_CHANGED`. Khóa ứng viên rồi khóa chi nhánh (`PESSIMISTIC_WRITE`).
 
 ## Cart DTO tham chiếu (UC06)
 

@@ -109,13 +109,14 @@ test('extractCity returns the trimmed part after the last comma, or an em dash',
   assert.ok(!PHONE_PATTERN.test('hotline 0901'))
 })
 
-test('AdminBranchesPage starts in a loading state without mock data or the manager column', () => {
+test('AdminBranchesPage starts in a loading state without mock data, with the manager column (UC16)', () => {
   const { AdminBranchesPage } = pageModule
   const html = renderToStaticMarkup(createElement(AdminBranchesPage))
   assert.match(html, /Quản lý chi nhánh cửa hàng/)
   assert.match(html, /Đang tải danh sách chi nhánh/)
   assert.match(html, /Tỉnh \/ Thành phố/)
-  assert.doesNotMatch(html, /Quản lý chi nhánh<\/th>/)
+  // UC16 (ADR-029) thêm lại cột "Quản lý chi nhánh" mà ADR-020 đã hoãn (operator duyệt sửa assertion này)
+  assert.match(html, /Quản lý chi nhánh<\/th>/)
   assert.doesNotMatch(html, /Minh Anh|Cầu Giấy \(Hà Nội\)/)
   assert.match(html, /<button[^>]*disabled=""[^>]*>\+ Thêm chi nhánh/)
   assert.match(html, /Vùng nội dung/)
