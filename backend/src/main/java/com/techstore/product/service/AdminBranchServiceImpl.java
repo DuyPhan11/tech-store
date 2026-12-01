@@ -1,6 +1,11 @@
 package com.techstore.product.service;
 
+import com.techstore.common.audit.AuditLogService;
 import com.techstore.common.exception.BranchHasOpenOrdersException;
+import com.techstore.common.exception.UserManagementConflictException;
+import com.techstore.user.entity.User;
+import com.techstore.user.entity.UserStatus;
+import com.techstore.user.repository.UserRepository;
 import com.techstore.common.exception.CatalogResourceNotFoundException;
 import com.techstore.order.entity.OrderStatus;
 import com.techstore.order.repository.OrderRepository;
@@ -16,7 +21,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -35,18 +44,67 @@ public class AdminBranchServiceImpl implements AdminBranchService {
 
     private final BranchRepository branchRepository;
     private final OrderRepository orderRepository;
+    private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
 
-    public AdminBranchServiceImpl(BranchRepository branchRepository, OrderRepository orderRepository) {
+    public AdminBranchServiceImpl(BranchRepository branchRepository, OrderRepository orderRepository,
+                                  UserRepository userRepository, AuditLogService auditLogService) {
         this.branchRepository = branchRepository;
         this.orderRepository = orderRepository;
+        this.userRepository = userRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AdminBranchResponse> listBranches() {
-        return branchRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
-                .map(this::toResponse)
-                .toList();
+        List<Branch> branches = branchRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
+        Map<Long, String> managerNames = new HashMap<>();
+        userRepository.findAllById(branches.stream().map(Branch::getManagerId).filter(Objects::nonNull).toList())
+                .forEach(u -> managerNames.put(u.getId(), u.getFullName()));
+        return branches.stream().map(b -> toResponse(b, managerNames.get(b.getManagerId()))).toList();
+    }
+
+    /**
+     * UC16 (ADR-029): người quản lý phải là STAFF/ADMIN ACTIVE thuộc đúng chi nhánh (→ 409).
+     * Thứ tự khóa user → chi nhánh (khớp AdminStaffService / AdminUserService). Ghi audit BRANCH_MANAGER_CHANGED.
+     */
+    @Override
+    public AdminBranchResponse setManager(Long actorUserId, Long branchId, Long managerId) {
+        User manager = null;
+        if (managerId != null) {
+            manager = userRepository.findByIdForUpdate(managerId)
+                    .orElseThrow(() -> new CatalogResourceNotFoundException("Không tìm thấy người dùng: " + managerId));
+        }
+        Branch branch = lockBranch(branchId);
+        if (manager != null) {
+            boolean staffAccount = manager.getRoles().stream()
+                    .anyMatch(r -> "ROLE_STAFF".equals(r.getName()) || "ROLE_ADMIN".equals(r.getName()));
+            if (!staffAccount) {
+                throw new UserManagementConflictException("Chỉ nhân viên hoặc quản trị viên mới có thể làm quản lý chi nhánh");
+            }
+            if (manager.getStatus() != UserStatus.ACTIVE) {
+                throw new UserManagementConflictException("Tài khoản " + manager.getEmail() + " đang bị khóa, không thể làm quản lý chi nhánh");
+            }
+            if (!branchId.equals(manager.getBranchId())) {
+                throw new UserManagementConflictException("Nhân viên " + manager.getFullName()
+                        + " không thuộc chi nhánh " + branch.getName() + "; hãy gán nhân viên vào chi nhánh trước");
+            }
+        }
+        Long from = branch.getManagerId();
+        if (Objects.equals(from, managerId)) {
+            return toResponse(branch, manager != null ? manager.getFullName() : null); // không đổi → không audit
+        }
+        branch.setManagerId(managerId);
+        Branch saved = branchRepository.saveAndFlush(branch);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("branchName", saved.getName());
+        details.put("fromManagerId", from);
+        details.put("toManagerId", managerId);
+        auditLogService.record(actorUserId, "BRANCH_MANAGER_CHANGED", "branches", saved.getId(), details);
+        log.info("Admin đổi quản lý chi nhánh: id={}, managerId={}", saved.getId(), managerId);
+        return toResponse(saved, manager != null ? manager.getFullName() : null);
     }
 
     @Override
@@ -97,6 +155,12 @@ public class AdminBranchServiceImpl implements AdminBranchService {
     }
 
     private AdminBranchResponse toResponse(Branch b) {
+        String managerName = b.getManagerId() == null ? null
+                : userRepository.findById(b.getManagerId()).map(User::getFullName).orElse(null);
+        return toResponse(b, managerName);
+    }
+
+    private static AdminBranchResponse toResponse(Branch b, String managerName) {
         return new AdminBranchResponse(
                 b.getId(),
                 b.getName(),
@@ -104,7 +168,9 @@ public class AdminBranchServiceImpl implements AdminBranchService {
                 b.getAddress(),
                 b.getStatus().name(),
                 b.getCreatedAt(),
-                b.getUpdatedAt()
+                b.getUpdatedAt(),
+                b.getManagerId(),
+                managerName
         );
     }
 

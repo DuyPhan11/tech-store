@@ -10,6 +10,9 @@ public record AdminBranchResponse(
         String address,
         String status,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        /** UC16 (ADR-029): người quản lý chi nhánh, null nếu chưa có. */
+        Long managerId,
+        String managerName
 ) {
 }

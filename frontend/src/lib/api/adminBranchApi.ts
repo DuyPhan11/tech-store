@@ -25,6 +25,14 @@ export const adminBranchApi = {
     })
   },
 
+  /** UC16 (ADR-029): đặt / gỡ (null) người quản lý chi nhánh. */
+  setManager(id: number, managerId: number | null): Promise<AdminBranch> {
+    return apiFetch<AdminBranch>(`/admin/branches/${id}/manager`, {
+      method: 'PUT',
+      body: JSON.stringify({ managerId }),
+    })
+  },
+
   updateStatus(id: number, status: BranchStatus): Promise<AdminBranch> {
     return apiFetch<AdminBranch>(`/admin/branches/${id}/status`, {
       method: 'PATCH',

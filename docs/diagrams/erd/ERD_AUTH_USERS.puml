@@ -20,6 +20,7 @@ entity "users" as users {
     avatar_url : VARCHAR(1024)
     avatar_public_id : VARCHAR(255)
     status : VARCHAR(20)  (required)
+    branch_id : BIGINT <<FK>>
     created_at : DATETIME  (required)
     updated_at : DATETIME  (required)
 }

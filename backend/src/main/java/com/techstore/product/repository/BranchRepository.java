@@ -20,4 +20,11 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Branch b where b.id = :id")
     Optional<Branch> findByIdForUpdate(@Param("id") Long id);
+
+    /** Chi nhánh mà user đang làm quản lý, có khóa — gỡ quản lý khi chuyển chi nhánh / bị khóa (UC16, ADR-029). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Branch b where b.managerId = :userId order by b.id")
+    java.util.List<Branch> findByManagerIdForUpdate(@Param("userId") Long userId);
+
+    java.util.List<Branch> findByManagerId(Long managerId);
 }

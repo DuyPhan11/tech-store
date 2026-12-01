@@ -17,4 +17,7 @@ public interface AdminBranchService {
     AdminBranchResponse updateBranch(Long id, AdminBranchRequest request);
 
     AdminBranchResponse updateStatus(Long id, String status);
+
+    /** UC16 (ADR-029): đặt / gỡ (managerId = null) người quản lý chi nhánh. */
+    AdminBranchResponse setManager(Long actorUserId, Long branchId, Long managerId);
 }

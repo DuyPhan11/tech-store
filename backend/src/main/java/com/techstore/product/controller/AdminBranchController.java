@@ -1,6 +1,9 @@
 package com.techstore.product.controller;
 
+import com.techstore.common.security.UserPrincipal;
 import com.techstore.product.dto.admin.AdminBranchRequest;
+import com.techstore.product.dto.admin.BranchManagerRequest;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.techstore.product.dto.admin.AdminBranchResponse;
 import com.techstore.product.dto.admin.CatalogStatusRequest;
 import com.techstore.product.service.AdminBranchService;
@@ -46,5 +49,13 @@ public class AdminBranchController {
     public ResponseEntity<AdminBranchResponse> updateStatus(@PathVariable Long id,
                                                             @Valid @RequestBody CatalogStatusRequest request) {
         return ResponseEntity.ok(adminBranchService.updateStatus(id, request.status()));
+    }
+
+    /** UC16 (ADR-029): đặt / gỡ người quản lý chi nhánh. */
+    @PutMapping("/{id}/manager")
+    public ResponseEntity<AdminBranchResponse> setManager(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                          @PathVariable Long id,
+                                                          @RequestBody BranchManagerRequest request) {
+        return ResponseEntity.ok(adminBranchService.setManager(currentUser.getId(), id, request.managerId()));
     }
 }

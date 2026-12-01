@@ -20,6 +20,7 @@ entity "users" as users {
     avatar_url : VARCHAR(1024)
     avatar_public_id : VARCHAR(255)
     status : VARCHAR(20)  (required)
+    branch_id : BIGINT <<FK>>
     created_at : DATETIME  (required)
     updated_at : DATETIME  (required)
 }
@@ -94,6 +95,7 @@ entity "branches" as branches {
     phone : VARCHAR(20)
     address : VARCHAR(255)  (required)
     status : VARCHAR(20)  (required)
+    manager_id : BIGINT <<FK>>
     created_at : DATETIME  (required)
     updated_at : DATETIME  (required)
 }
@@ -259,6 +261,8 @@ carts ||--o{ cart_items : "cart_id"
 products ||--o{ cart_items : "product_id"
 users ||--o{ orders : "user_id"
 branches ||--o{ orders : "branch_id"
+branches |o--o{ users : "branch_id"
+users |o--o{ branches : "manager_id"
 coupons |o--o{ orders : "coupon_id"
 orders ||--o{ order_items : "order_id"
 products ||--o{ order_items : "product_id"
