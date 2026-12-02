@@ -33,4 +33,15 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     /** Tổng tồn theo sản phẩm ở các chi nhánh có trạng thái cho trước (UC11, chỉ đọc). Mỗi phần tử: [productId, sum]. */
     @Query("SELECT i.product.id, SUM(i.quantity) FROM Inventory i WHERE i.branch.status = :status GROUP BY i.product.id")
     List<Object[]> sumQuantityGroupByProductId(@Param("status") ActiveStatus status);
+
+    /** Dòng tồn sắp hết (quantity ≤ min_stock_alert) ở chi nhánh có trạng thái cho trước — dashboard UC17 (ADR-030). */
+    @Query("SELECT i FROM Inventory i JOIN FETCH i.product p JOIN FETCH i.branch b "
+            + "WHERE i.quantity <= i.minStockAlert AND b.status = :branchStatus AND (:branchId IS NULL OR b.id = :branchId) "
+            + "ORDER BY i.quantity ASC, p.name ASC, i.id ASC")
+    List<Inventory> findLowStock(@Param("branchStatus") ActiveStatus branchStatus, @Param("branchId") Long branchId,
+                                 org.springframework.data.domain.Pageable pageable);
+
+    @Query("SELECT COUNT(i) FROM Inventory i WHERE i.quantity <= i.minStockAlert AND i.branch.status = :branchStatus "
+            + "AND (:branchId IS NULL OR i.branch.id = :branchId)")
+    long countLowStock(@Param("branchStatus") ActiveStatus branchStatus, @Param("branchId") Long branchId);
 }

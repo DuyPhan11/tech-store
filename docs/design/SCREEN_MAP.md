@@ -53,7 +53,7 @@ Layout Admin kế thừa toàn bộ hệ thống Component (Bảng dữ liệu, 
 
 | Tuyến đường (Route) | Chức năng nghiệp vụ | UC | Quyền hạn | Cấu trúc UI tham chiếu từ Figma | API Dependency |
 |---|---|---|---|---|---|
-| `/admin` | Thống kê Dashboard & Doanh thu | UC17 | Staff, Admin | Card số liệu viền `#CACDD8` + Bảng đơn hàng gần đây | `GET /api/admin/dashboard/stats` |
+| `/admin` | Thống kê Dashboard & Doanh thu | UC17 | Staff, Admin | Card số liệu viền `#CACDD8` (% so kỳ trước), biểu đồ cột theo ngày, tỷ trọng chi nhánh, top sản phẩm, sắp hết hàng, đơn cần xử lý; lọc 7/30/90 ngày + chi nhánh (ADR-030) | `GET /api/admin/dashboard`, `GET /api/admin/orders?status=PENDING&size=5`, `PATCH /api/admin/orders/{id}/status`, `GET /api/admin/inventories/branches` |
 | `/admin/products` | Quản lý sản phẩm | UC11 | Staff, Admin | Bảng sản phẩm, lọc danh mục/trạng thái, modal thêm/sửa kèm ảnh (ADR-019) | `GET/POST /api/admin/products`, `GET/PUT /api/admin/products/{id}`, `PATCH /api/admin/products/{id}/status` |
 | `/admin/catalog` | Quản lý danh mục & thương hiệu | UC12 | Admin | Bảng phân cấp danh mục + thương hiệu (`73:3935`) | `GET/POST/PUT /api/admin/categories`, `PATCH .../{id}/status`; tương tự `/api/admin/brands` (ADR-018, không DELETE) |
 | `/admin/coupons` | Quản lý mã khuyến mãi | UC13 | Staff, Admin | Bảng mã giảm giá, lọc mã/trạng thái (5 trạng thái), modal tạo/sửa, bật/tắt (ADR-022) | `GET/POST /api/admin/coupons`, `GET/PUT /api/admin/coupons/{id}`, `PATCH /api/admin/coupons/{id}/status` |

@@ -61,6 +61,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    /** Số tài khoản có role cho trước được tạo trong [from, to) — khách hàng mới (UC17, ADR-030). */
+    @Query("SELECT COUNT(DISTINCT u.id) FROM User u JOIN u.roles r WHERE r.name = :roleName "
+            + "AND u.createdAt >= :from AND u.createdAt < :to")
+    long countByRoleNameCreatedBetween(@Param("roleName") String roleName,
+                                       @Param("from") java.time.LocalDateTime from,
+                                       @Param("to") java.time.LocalDateTime to);
+
     /** Khóa dòng user đích khi đổi trạng thái/role (ADR-028). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :id")
