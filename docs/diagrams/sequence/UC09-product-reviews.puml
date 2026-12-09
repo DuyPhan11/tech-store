@@ -8,8 +8,8 @@ actor "Khách hàng" as U
 boundary "Màn hình sản phẩm" as UI
 control "ReviewController" as C
 control "ReviewService" as S
-database "Order" as Orders
-database "Review" as Reviews
+entity "Order" as Orders
+entity "Review" as Reviews
 U -> UI: Xem đánh giá
 UI -> C: getProductReviews(productId)
 C -> S: getVisibleReviews(productId)

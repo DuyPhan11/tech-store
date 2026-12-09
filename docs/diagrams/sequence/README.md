@@ -18,6 +18,8 @@
 | UC07 | `UC07-coupon-preview.puml` | `customer-simple/06-validate-coupon.puml` ("updated") |
 | UC07 | `UC07-checkout-cod.puml` | `customer-simple/07-checkout-cod.puml` ("updated") |
 | UC07 | `UC07-checkout-online-mock.puml` | `customer-simple/08-checkout-online-mock.puml` ("updated") |
+| UC07 | `UC07-checkout-vnpay.puml` | Bổ sung theo ADR-031 (VNPay Sandbox) |
+| UC07 | `UC07-checkout-momo.puml` | Bổ sung theo ADR-032 (MoMo Sandbox) |
 | UC08 | `UC08-order-history-cancel.puml` | `customer-simple/09-order-history-cancel.puml` ("updated") |
 | UC09 | `UC09-product-reviews.puml` | `customer-simple/10-product-reviews.puml` ("updated") |
 | UC10 | `UC10-profile-addresses.puml` | `customer-simple/11-profile-addresses.puml` ("updated") |

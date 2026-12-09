@@ -8,8 +8,8 @@ actor "Admin" as Admin
 boundary "Màn hình nhân viên" as Screen
 control "AdminStaffController" as Controller
 control "UserService" as Service
-database "User" as Users
-database "Role" as Roles
+entity "User" as Users
+entity "Role" as Roles
 Admin -> Screen: saveStaff(request)
 Screen -> Controller: saveStaff(request)
 Controller -> Service: createOrUpdateStaff(request)

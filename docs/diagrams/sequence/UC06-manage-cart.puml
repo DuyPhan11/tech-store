@@ -8,8 +8,8 @@ actor "Khách hàng" as U
 boundary "Màn hình giỏ hàng" as UI
 control "CartController" as C
 control "CartService" as S
-database "Cart / CartItem" as Cart
-database "Product / Inventory" as Stock
+entity "Cart / CartItem" as Cart
+entity "Product / Inventory" as Stock
 U -> UI: Mở giỏ hàng
 UI -> C: GET /api/cart
 C -> S: getCart(userId)

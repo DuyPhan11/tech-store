@@ -293,7 +293,7 @@ CREATE TABLE IF NOT EXISTS orders (
   CONSTRAINT fk_orders_branch FOREIGN KEY (branch_id) REFERENCES branches(id),
   CONSTRAINT fk_orders_coupon FOREIGN KEY (coupon_id) REFERENCES coupons(id),
   CONSTRAINT ck_orders_status CHECK (status IN ('PENDING','CONFIRMED','SHIPPING','COMPLETED','CANCELLED')),
-  CONSTRAINT ck_orders_method CHECK (payment_method IN ('COD','ONLINE_MOCK','VNPAY')),
+  CONSTRAINT ck_orders_method CHECK (payment_method IN ('COD','ONLINE_MOCK','VNPAY','MOMO')),
   CONSTRAINT ck_orders_payment_status CHECK (payment_status IN ('UNPAID','PAID','CANCELLED','FAILED','REFUNDED')),
   CONSTRAINT ck_orders_money CHECK (total_items_amount >= 0 AND discount_amount >= 0
        AND discount_amount <= total_items_amount AND final_amount = total_items_amount - discount_amount)
@@ -334,7 +334,7 @@ CREATE TABLE IF NOT EXISTS payments (
   UNIQUE KEY uq_payments_order_id (order_id),
   UNIQUE KEY uq_payments_transaction_code (transaction_code),
   CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES orders(id),
-  CONSTRAINT ck_payments_method CHECK (payment_method IN ('COD','ONLINE_MOCK','VNPAY')),
+  CONSTRAINT ck_payments_method CHECK (payment_method IN ('COD','ONLINE_MOCK','VNPAY','MOMO')),
   CONSTRAINT ck_payments_status CHECK (status IN ('UNPAID','PAID','CANCELLED','FAILED','REFUNDED')),
   CONSTRAINT ck_payments_amount CHECK (amount >= 0)
 ) ENGINE=InnoDB;

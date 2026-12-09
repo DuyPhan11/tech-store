@@ -230,6 +230,8 @@ enum OrderStatus {
 enum PaymentMethod {
   COD
   ONLINE_MOCK
+  VNPAY
+  MOMO
 }
 
 enum PaymentStatus {

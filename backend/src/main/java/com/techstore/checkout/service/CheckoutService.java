@@ -11,4 +11,6 @@ public interface CheckoutService {
     BigDecimal validateAndQuoteForVnpay(Long userId, CheckoutRequest request);
 
     CheckoutResponse completeVnpayCheckout(Long userId, CheckoutRequest request, String vnpTransactionNo);
+
+    CheckoutResponse completeMomoCheckout(Long userId, CheckoutRequest request, String momoTransId);
 }

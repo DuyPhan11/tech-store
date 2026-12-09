@@ -10,7 +10,7 @@
 | UC04 | Tìm kiếm / lọc sản phẩm | [`UC04-UC05-browse-product-details.puml`](sequence/UC04-UC05-browse-product-details.puml) |
 | UC05 | Chi tiết sản phẩm / Mua ngay | [`UC04-UC05-browse-product-details.puml`](sequence/UC04-UC05-browse-product-details.puml) |
 | UC06 | Quản lý giỏ hàng | [`UC06-manage-cart.puml`](sequence/UC06-manage-cart.puml) |
-| UC07 | Đặt hàng và thanh toán | [`UC07-coupon-preview.puml`](sequence/UC07-coupon-preview.puml), [`UC07-checkout-cod.puml`](sequence/UC07-checkout-cod.puml), [`UC07-checkout-online-mock.puml`](sequence/UC07-checkout-online-mock.puml) |
+| UC07 | Đặt hàng và thanh toán | [`UC07-coupon-preview.puml`](sequence/UC07-coupon-preview.puml), [`UC07-checkout-cod.puml`](sequence/UC07-checkout-cod.puml), [`UC07-checkout-online-mock.puml`](sequence/UC07-checkout-online-mock.puml), [`UC07-checkout-vnpay.puml`](sequence/UC07-checkout-vnpay.puml), [`UC07-checkout-momo.puml`](sequence/UC07-checkout-momo.puml) |
 | UC08 | Lịch sử / Hủy đơn | [`UC08-order-history-cancel.puml`](sequence/UC08-order-history-cancel.puml) |
 | UC09 | Đánh giá sản phẩm | [`UC09-product-reviews.puml`](sequence/UC09-product-reviews.puml) |
 | UC10 | Hồ sơ và địa chỉ | [`UC10-profile-addresses.puml`](sequence/UC10-profile-addresses.puml) |

@@ -9,9 +9,9 @@ boundary "Màn hình đơn hàng" as UI
 control "AdminOrderController" as C
 control "AdminOrderService" as S
 control "OrderCancellationService" as X
-database "Order" as Orders
-database "Inventory / Payment /\nCouponUsage" as Other
-database "AuditLog" as Audit
+entity "Order" as Orders
+entity "Inventory / Payment /\nCouponUsage" as Other
+entity "AuditLog" as Audit
 U -> UI: Chọn trạng thái mới
 UI -> C: PATCH /api/admin/orders/{id}/status
 C -> S: updateStatus(actor, orderId, request)

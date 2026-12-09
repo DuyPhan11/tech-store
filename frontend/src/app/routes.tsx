@@ -14,6 +14,7 @@ import { CartPage } from '../features/cart/CartPage'
 import { CheckoutPage } from '../features/checkout/CheckoutPage'
 import { CheckoutSuccessPage } from '../features/checkout/CheckoutSuccessPage'
 import { VnpayReturnPage } from '../features/checkout/VnpayReturnPage'
+import { MomoReturnPage } from '../features/checkout/MomoReturnPage'
 import { UserAccountPage } from '../features/account/UserAccountPage'
 import { AboutPage } from '../features/about/AboutPage'
 import { ContactPage } from '../features/contact/ContactPage'
@@ -44,6 +45,7 @@ export const routes: RouteObject[] = [
   { path: '/checkout', element: <CustomerLayout><CheckoutPage /></CustomerLayout> },
   { path: '/checkout/success', element: <CustomerLayout><CheckoutSuccessPage /></CustomerLayout> },
   { path: '/checkout/vnpay-return', element: <CustomerLayout><VnpayReturnPage /></CustomerLayout> },
+  { path: '/checkout/momo-return', element: <CustomerLayout><MomoReturnPage /></CustomerLayout> },
 
   // User Account & Profile
   { path: '/account', element: <CustomerLayout><UserAccountPage /></CustomerLayout> },

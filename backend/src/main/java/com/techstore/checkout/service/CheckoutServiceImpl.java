@@ -147,10 +147,20 @@ public class CheckoutServiceImpl implements CheckoutService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public CheckoutResponse completeMomoCheckout(Long userId, CheckoutRequest request, String momoTransId) {
+        request.setPaymentMethod(PaymentMethod.MOMO.name());
+        return executeCheckout(userId, request, PaymentMethod.MOMO, momoTransId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public CheckoutResponse checkout(Long userId, CheckoutRequest request) {
         PaymentMethod paymentMethod = parsePaymentMethod(request.getPaymentMethod());
         if (paymentMethod == PaymentMethod.VNPAY) {
             throw new IllegalArgumentException("Thanh toán VNPay vui lòng thực hiện qua cổng /api/payments/vnpay/create");
+        }
+        if (paymentMethod == PaymentMethod.MOMO) {
+            throw new IllegalArgumentException("Thanh toán MoMo vui lòng thực hiện qua cổng /api/payments/momo/create");
         }
         return executeCheckout(userId, request, paymentMethod, null);
     }
@@ -254,6 +264,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         // Nếu thất bại → ném ngoại lệ để rollback toàn bộ transaction (không tạo đơn/payment/coupon usage, không trừ kho, không xóa giỏ).
         boolean isOnlineMock = paymentMethod == PaymentMethod.ONLINE_MOCK;
         boolean isVnpay = paymentMethod == PaymentMethod.VNPAY;
+        boolean isMomo = paymentMethod == PaymentMethod.MOMO;
         if (isOnlineMock && Boolean.FALSE.equals(request.getMockPaymentSuccess())) {
             throw new MockPaymentFailedException(
                     "Thanh toán trực tuyến (giả lập) thất bại. Đơn hàng chưa được tạo, vui lòng thử lại hoặc chọn phương thức khác."
@@ -261,7 +272,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        PaymentStatus initialPaymentStatus = (isOnlineMock || isVnpay) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+        PaymentStatus initialPaymentStatus = (isOnlineMock || isVnpay || isMomo) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
 
         // 9. Tạo Order (trạng thái PENDING)
         String orderCode = generateOrderCode();
@@ -329,6 +340,10 @@ public class CheckoutServiceImpl implements CheckoutService {
             txCode = (vnpTransactionNo != null && !vnpTransactionNo.isBlank())
                     ? "VNP-" + vnpTransactionNo.trim()
                     : "VNP-" + orderCode;
+        } else if (isMomo) {
+            txCode = (vnpTransactionNo != null && !vnpTransactionNo.isBlank())
+                    ? "MOMO-" + vnpTransactionNo.trim()
+                    : "MOMO-" + orderCode;
         } else {
             txCode = (isOnlineMock ? "MOCK-" : "COD-") + orderCode;
         }

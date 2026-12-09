@@ -523,3 +523,16 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
   4. Hủy đơn `VNPAY` đã `PAID` (Customer/Admin): chuyển trạng thái thanh toán sang `REFUNDED` + cập nhật `refundedAt` tương tự `ONLINE_MOCK`.
   5. Giao diện `CheckoutPage` chỉ hiển thị `COD` và `VNPAY` (ẩn `ONLINE_MOCK`).
 - Consequences: Cập nhật `BUSINESS_RULES.md`, `API_CONTRACT.md`, `01_schema_21_tables_mysql8.sql`, migration `03_add_vnpay_payment_method.sql`.
+
+### ADR-032 — Tích hợp cổng thanh toán MoMo Sandbox (`MOMO`)
+
+- Date: 09/12/2026 — Trạng thái: **Approved (User direction)**
+- Context: Bổ sung thêm lựa chọn thanh toán ví điện tử **MoMo Sandbox** (`https://test-payment.momo.vn/v2/gateway/api/create`) song song với `COD` và `VNPAY` trên giao diện Checkout, giữ nguyên `ONLINE_MOCK` ở backend/DB để bảo toàn test & dữ liệu cũ.
+- Decision:
+  1. Thêm `MOMO` vào `PaymentMethod` (`COD | ONLINE_MOCK | VNPAY | MOMO`) và mở rộng `ck_orders_method`, `ck_payments_method` thành `('COD','ONLINE_MOCK','VNPAY','MOMO')`.
+  2. Luồng 2 bước không giữ kho ảo (tái sử dụng validation & atomic checkout của `CheckoutService`):
+     - `POST /api/payments/momo/create` (`ROLE_CUSTOMER`): kiểm tra user, chi nhánh, sản phẩm, tồn kho, coupon (chưa trừ kho / chưa tạo đơn), lưu phiên chờ theo `orderId` (`requestId`), ký `HMAC-SHA256` bằng `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` (đọc từ biến môi trường) và gọi MoMo Sandbox API `/v2/gateway/api/create` để lấy `payUrl` trả về frontend.
+     - `POST /api/payments/momo/confirm` (`ROLE_CUSTOMER`): xác thực chữ ký `HMAC-SHA256` từ các tham số MoMo Redirect URL (`partnerCode`, `orderId`, `requestId`, `amount`, `orderInfo`, `orderType`, `transId`, `resultCode`, `message`, `payType`, `responseTime`, `extraData`), kiểm tra `orderId` thuộc user đang đăng nhập, `amount == finalAmount` và `resultCode == "0"`. Thành công mới khóa/trừ tồn kho nguyên tử, tạo `Order` (`PENDING`, `MOMO`, `PAID`), `Payment` (`MOMO`, `PAID`, `transactionCode = transId`), ghi `CouponUsage` và xóa mục giỏ hàng đã chọn (`CART`). Idempotent theo `orderId`.
+  3. Hủy đơn `MOMO` đã `PAID` (Customer/Admin): chuyển trạng thái thanh toán sang `REFUNDED` + cập nhật `refundedAt` tương tự `ONLINE_MOCK` / `VNPAY`.
+  4. Giao diện `CheckoutPage` hiển thị 3 phương thức: `COD`, `VNPAY`, `MOMO`.
+- Consequences: Cập nhật `BUSINESS_RULES.md`, `API_CONTRACT.md`, `01_schema_21_tables_mysql8.sql`, migration `04_add_momo_payment_method.sql`.

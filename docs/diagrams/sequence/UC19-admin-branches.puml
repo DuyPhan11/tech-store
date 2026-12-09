@@ -8,8 +8,8 @@ actor "Admin" as U
 boundary "Màn hình chi nhánh" as UI
 control "AdminBranchController" as C
 control "AdminBranchService" as S
-database "Branch" as Branches
-database "Order" as Orders
+entity "Branch" as Branches
+entity "Order" as Orders
 U -> UI: Thêm / sửa / đổi trạng thái
 UI -> C: POST|PUT /api/admin/branches\nhoặc PATCH .../{id}/status
 C -> C: @PreAuthorize ROLE_ADMIN

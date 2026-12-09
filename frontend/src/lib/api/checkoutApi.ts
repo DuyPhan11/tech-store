@@ -4,6 +4,7 @@ import type {
   CheckoutResponse,
   CouponPreviewRequest,
   CouponPreviewResponse,
+  MomoCreateResponse,
   VnpayCreateResponse,
 } from '../../features/checkout/checkoutTypes'
 
@@ -51,6 +52,27 @@ export const checkoutApi = {
    */
   confirmVnpayPayment(params: Record<string, string>): Promise<CheckoutResponse> {
     return apiFetch<CheckoutResponse>('/payments/vnpay/confirm', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    })
+  },
+
+  /**
+   * Khởi tạo phiên thanh toán MoMo Sandbox (ROLE_CUSTOMER).
+   * Trả về payUrl redirect sang cổng thanh toán MoMo; chưa trừ kho/tạo đơn.
+   */
+  createMomoPayment(request: CheckoutRequest): Promise<MomoCreateResponse> {
+    return apiFetch<MomoCreateResponse>('/payments/momo/create', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    })
+  },
+
+  /**
+   * Xác thực tham số MoMo trả về trên redirect URL và hoàn tất tạo đơn PAID.
+   */
+  confirmMomoPayment(params: Record<string, string>): Promise<CheckoutResponse> {
+    return apiFetch<CheckoutResponse>('/payments/momo/confirm', {
       method: 'POST',
       body: JSON.stringify(params),
     })

@@ -9,7 +9,7 @@ boundary "Màn hình hồ sơ" as UI
 control "ProfileController" as C
 control "ProfileService" as S
 participant "Cloudinary" as Cloud
-database "User / Address" as DB
+entity "User / Address" as DB
 U -> UI: Cập nhật hồ sơ / ảnh đại diện
 UI -> C: updateProfile(data, avatarFile)
 C -> S: updateProfile(user, data)

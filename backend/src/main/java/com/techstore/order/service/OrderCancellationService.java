@@ -88,7 +88,8 @@ public class OrderCancellationService {
                 payment.setStatus(PaymentStatus.CANCELLED);
                 order.setPaymentStatus(PaymentStatus.CANCELLED);
             } else if (order.getPaymentMethod() == PaymentMethod.ONLINE_MOCK
-                    || order.getPaymentMethod() == PaymentMethod.VNPAY) {
+                    || order.getPaymentMethod() == PaymentMethod.VNPAY
+                    || order.getPaymentMethod() == PaymentMethod.MOMO) {
                 payment.setStatus(PaymentStatus.REFUNDED);
                 payment.setRefundedAt(LocalDateTime.now());
                 order.setPaymentStatus(PaymentStatus.REFUNDED);
