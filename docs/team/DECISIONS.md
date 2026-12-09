@@ -536,3 +536,17 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
   3. Hủy đơn `MOMO` đã `PAID` (Customer/Admin): chuyển trạng thái thanh toán sang `REFUNDED` + cập nhật `refundedAt` tương tự `ONLINE_MOCK` / `VNPAY`.
   4. Giao diện `CheckoutPage` hiển thị 3 phương thức: `COD`, `VNPAY`, `MOMO`.
 - Consequences: Cập nhật `BUSINESS_RULES.md`, `API_CONTRACT.md`, `01_schema_21_tables_mysql8.sql`, migration `04_add_momo_payment_method.sql`.
+
+### ADR-033 — Tính năng Danh sách sản phẩm yêu thích (`UC21 - Wishlist`)
+
+- Date: 09/12/2026 — Trạng thái: **Approved (User direction)**
+- Context: Giao diện `ProductCard`, `HomePage`, `ProductListPage` và `UserAccountPage` hiện có các nút tim/mục "Sản phẩm yêu thích" ở trạng thái giả (`alert` / trống). Người dùng yêu cầu hoàn thiện tính năng **Sản phẩm yêu thích** đầy đủ từ DB, backend REST API đến frontend và tài liệu.
+- Decision:
+  1. Bổ sung bảng `wishlists` (`id`, `user_id`, `product_id`, `created_at`, `UNIQUE(user_id, product_id)`).
+  2. API bảo vệ (`ROLE_CUSTOMER`):
+     - `GET /api/wishlist`: trả danh sách sản phẩm yêu thích (sắp xếp mới nhất trước) kèm ảnh chính, giá, thương hiệu, trạng thái còn hàng.
+     - `GET /api/wishlist/ids`: trả danh sách `productId` đã yêu thích để tô trạng thái tim trên các danh sách sản phẩm.
+     - `POST /api/wishlist/{productId}`: thêm sản phẩm `ACTIVE` vào yêu thích (idempotent — thêm lại không lỗi, trả về bản ghi hiện tại; sản phẩm không tồn tại/không `ACTIVE` trả `404`).
+     - `DELETE /api/wishlist/{productId}`: xóa sản phẩm khỏi yêu thích (`204 No Content`).
+  3. Giao diện: bấm tim trên `ProductCard`, `HomePage`, `ProductDetailPage` sẽ gọi API toggle yêu thích (nếu chưa đăng nhập chuyển về `/login?redirect=...`); tab `Danh sách yêu thích` ở `UserAccountPage` và widget sidebar ở `UserAccountPage` / `ProductListPage` hiển thị dữ liệu thật từ `/api/wishlist`.
+- Consequences: Cập nhật `UC_MATRIX.md`, `BUSINESS_RULES.md`, `API_CONTRACT.md`, `01_schema_21_tables_mysql8.sql`, migration `05_add_wishlists.sql`, `ERD_ALL_21_TABLES.puml`, `class-diagram-readonly-reference.puml`, `UC21-wishlist.puml`, `DIAGRAM_INDEX.md`.

@@ -385,6 +385,12 @@
   color: var(--ts-color-primary);
 }
 
+.actionCircleBtnActive {
+  border-color: #ef4444;
+  color: #ef4444;
+  background: #fef2f2;
+}
+
 /* Hover Add To Cart Pill Button */
 .hoverCartWrap {
   margin-top: 10px;

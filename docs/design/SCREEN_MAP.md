@@ -63,6 +63,7 @@ Layout Admin kế thừa toàn bộ hệ thống Component (Bảng dữ liệu, 
 | `/admin/inventory` | Quản lý tồn kho & chuyển kho | UC18 | Staff, Admin | Bảng tồn theo chi nhánh, nút nhanh −1/+5/+20, modal điều chỉnh & chuyển kho (ADR-021) | `GET /api/admin/inventories`, `GET /api/admin/inventories/branches`, `POST /api/admin/inventories/adjust`, `POST /api/admin/inventories/transfer` |
 | `/admin/branches` | Quản lý chi nhánh | UC19 | Admin | Bảng chi nhánh (kèm cột Quản lý chi nhánh — ADR-029), modal thêm/sửa, đặt/gỡ quản lý, cập nhật trạng thái ACTIVE/INACTIVE (ADR-020) | `GET/POST /api/admin/branches`, `PUT /api/admin/branches/{id}`, `PATCH /api/admin/branches/{id}/status` |
 | `/admin/reviews` | Kiểm duyệt đánh giá khách hàng | UC20 | Admin | Bảng đánh giá, xem nội dung, ẩn vi phạm (HIDDEN_BY_ADMIN) | `GET /api/admin/reviews`, `PATCH /api/admin/reviews/{id}/hide` (ADR-027) |
+| `/account?tab=wishlist` | Danh sách sản phẩm yêu thích | UC21 | Customer | Nút tim trên thẻ/trang chủ/chi tiết sản phẩm, tab Yêu thích có phân trang, Thêm vào giỏ & Xóa | `GET /api/wishlist`, `GET /api/wishlist/ids`, `POST/DELETE /api/wishlist/{productId}` (ADR-033) |
 
 ---
 

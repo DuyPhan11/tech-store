@@ -293,4 +293,13 @@ Product -- ProductImage
 Product -- Inventory
 Inventory -- Branch
 Category "0..1" -- "0..*" Category : parent
+
+class Wishlist {
+  - id: Long
+  - user: User
+  - product: Product
+  - createdAt: LocalDateTime
+}
+Wishlist -- User
+Wishlist -- Product
 @enduml

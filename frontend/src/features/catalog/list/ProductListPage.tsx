@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ProductCard } from '../ProductCard'
 import { Pagination } from './Pagination'
+import { useWishlist } from '../../wishlist/WishlistContext'
 import { allowedPageSizes, pageSize, readQuery, type CatalogOption, type CatalogPage, type CatalogQuery, type CatalogSource } from './catalogTypes'
 import { apiCatalogSource } from './apiCatalogSource'
 import styles from './ProductListPage.module.css'
@@ -23,6 +24,7 @@ function FiltersSidebar({
   const [minVal, setMinVal] = useState(query.minPrice !== undefined ? String(query.minPrice) : '')
   const [maxVal, setMaxVal] = useState(query.maxPrice !== undefined ? String(query.maxPrice) : '')
   const [priceError, setPriceError] = useState('')
+  const { items: wishlistItems } = useWishlist()
 
   useEffect(() => {
     setMinVal(query.minPrice !== undefined ? String(query.minPrice) : '')
@@ -236,8 +238,25 @@ function FiltersSidebar({
 
       {/* 6. My Wish List Card */}
       <div className={styles.infoCardBlock}>
-        <h3>Sản phẩm yêu thích</h3>
-        <p>Chưa có sản phẩm nào trong danh sách yêu thích.</p>
+        <h3>Sản phẩm yêu thích ({wishlistItems.length})</h3>
+        {wishlistItems.length === 0 ? (
+          <p>Chưa có sản phẩm nào trong danh sách yêu thích.</p>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: '8px', fontSize: '13px' }}>
+            {wishlistItems.slice(0, 3).map(item => (
+              <li key={item.productId}>
+                <a href={`/products/${item.productSlug}`} style={{ color: '#0156FF', textDecoration: 'none' }}>
+                  {item.productName}
+                </a>
+              </li>
+            ))}
+            <li>
+              <a href="/account?tab=wishlist" style={{ color: '#475569', fontSize: '12px' }}>
+                Xem tất cả →
+              </a>
+            </li>
+          </ul>
+        )}
       </div>
 
       {/* 7. Noblechairs Vertical Banner */}

@@ -16,6 +16,7 @@
 - `cart_items (cart_id, product_id)`; không unique đơn lẻ từng FK.
 - `coupon_usages (order_id)`; `(coupon_id, user_id, status)` index hỗ trợ kiểm tra usage ACTIVE với transaction.
 - `reviews (user_id, product_id, order_id)`; ẩn review vẫn chiếm bản ghi.
+- `wishlists (user_id, product_id)`; mỗi người dùng tối đa một bản ghi yêu thích cho mỗi sản phẩm (ADR-033).
 
 **Migration phải được reviewer đọc kỹ** khi có DROP, TRUNCATE, làm thay đổi dữ liệu hoặc FK.
 
@@ -25,6 +26,9 @@
 | `database/migrations/01_add_parent_id_to_categories.sql` | `categories.parent_id` tự tham chiếu | ADR-017 |
 | `database/migrations/02_add_country_to_brands.sql` | `brands.country VARCHAR(100) NULL` — quốc gia xuất xứ thương hiệu (Admin Catalog UC12) | ADR-018 (A5) |
 | `database/migrations/03_add_staff_branch_and_branch_manager.sql` | `users.branch_id BIGINT NULL` (FK `branches`) — chi nhánh công tác của nhân viên; `branches.manager_id BIGINT NULL` (FK `users`) — người quản lý chi nhánh (UC16) | ADR-029 |
+| `database/migrations/03_add_vnpay_payment_method.sql` | Mở rộng `payment_method` (`orders`, `payments`) thêm `VNPAY` | ADR-031 |
+| `database/migrations/04_add_momo_payment_method.sql` | Mở rộng `payment_method` (`orders`, `payments`) thêm `MOMO` | ADR-032 |
+| `database/migrations/05_add_wishlists.sql` | Tạo bảng `wishlists` (`user_id`, `product_id`, `UNIQUE(user_id, product_id)`) cho tính năng Sản phẩm yêu thích (UC21) | ADR-033 |
 
 ## Entity bổ sung không đổi schema
 - `audit_logs` → entity `com.techstore.common.audit.AuditLog` + `AuditLogService` (UC18, ADR-021). Map đúng các cột hiện có; `user_id` lưu id người thực hiện (không có FK trong schema).

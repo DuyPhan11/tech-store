@@ -314,7 +314,7 @@ export function CheckoutPage() {
     setSubmitError(null)
 
     if (!isAuthenticated) {
-      navigate('/login?redirect=/checkout')
+      navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`)
       return
     }
 
@@ -408,7 +408,7 @@ export function CheckoutPage() {
           <button
             type="button"
             className={styles.pillPrimaryBtn}
-            onClick={() => navigate('/login?redirect=/checkout')}
+            onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`)}
           >
             Đăng nhập ngay
           </button>

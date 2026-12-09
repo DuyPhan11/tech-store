@@ -354,6 +354,7 @@
 
 .actionButtons {
   display: flex;
+  align-items: center;
   gap: var(--ts-space-16);
   flex-wrap: wrap;
 }
@@ -364,6 +365,34 @@
   border-radius: var(--ts-radius-pill);
   font-weight: 600;
   font-size: 14px;
+}
+
+.actionButtons .wishlistIconBtn {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.actionButtons .wishlistIconBtn:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.actionButtons .wishlistIconBtnActive {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #ef4444;
 }
 
 /* Secondary sections (Description & Specifications) */
@@ -505,7 +534,7 @@
     flex-direction: column;
   }
 
-  .actionButtons button {
+  .actionButtons button:not(.wishlistIconBtn) {
     width: 100%;
   }
 }

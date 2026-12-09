@@ -1,0 +1,39 @@
+@startuml
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+title sd Quản lý danh sách sản phẩm yêu thích
+actor "Khách hàng" as U
+boundary "Thẻ / Chi tiết / Tài khoản" as UI
+control "WishlistController" as C
+control "WishlistService" as S
+entity "Product" as P
+entity "Wishlist" as W
+
+U -> UI: Bấm biểu tượng tim / Mở tab Yêu thích
+alt Thêm sản phẩm vào yêu thích
+    UI -> C: POST /api/wishlist/{productId}
+    C -> S: add(userId, productId)
+    S -> P: findByIdAndStatus(ACTIVE)
+    alt Sản phẩm tồn tại và ACTIVE
+        S -> W: findByUserIdAndProductId(userId, productId)
+        opt Chưa tồn tại
+            S -> W: save(Wishlist)
+        end
+        S --> UI: 201 Created / 200 OK (WishlistItemResponse)
+    else Không tìm thấy hoặc INACTIVE
+        S --> UI: 404 Not Found
+    end
+else Xem danh sách yêu thích
+    UI -> C: GET /api/wishlist
+    C -> S: getMyWishlist(userId)
+    S -> W: findAllByUserIdOrderByCreatedAtDesc(userId)
+    S --> UI: 200 OK (List<WishlistItemResponse>)
+else Xóa khỏi yêu thích
+    UI -> C: DELETE /api/wishlist/{productId}
+    C -> S: remove(userId, productId)
+    S -> W: deleteByUserIdAndProductId(userId, productId)
+    S --> UI: 204 No Content
+end
+@enduml
