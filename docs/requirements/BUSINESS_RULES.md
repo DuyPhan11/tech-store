@@ -49,3 +49,9 @@
 - Hai khách cùng mua hàng cuối: chỉ số lượng giao dịch thành công phù hợp tồn thực, không tồn âm.
 - Gửi hủy đơn hai lần: kho/coupon chỉ được hoàn một lần.
 - Guest/Customer không gọi được admin APIs; không sửa được tài nguyên người khác.
+
+## 8. Sản phẩm yêu thích (UC21)
+- Yêu cầu đăng nhập quyền `ROLE_CUSTOMER` (tài khoản `ACTIVE`); khách vãng lai bấm yêu thích sẽ được điều hướng sang trang đăng nhập.
+- Mỗi người dùng tối đa 1 bản ghi yêu thích cho mỗi sản phẩm (`UNIQUE(user_id, product_id)`). Thêm lại sản phẩm đã yêu thích mang tính idempotent.
+- Chỉ cho phép thêm sản phẩm đang `ACTIVE`; sản phẩm không tồn tại hoặc `INACTIVE` trả `404 Not Found`.
+- Xóa khỏi yêu thích chỉ xóa bản ghi thuộc chính người dùng đang đăng nhập.

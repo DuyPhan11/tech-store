@@ -22,6 +22,7 @@
 | UC18 | Quản lý tồn kho/chuyển kho | admin/inventory | Staff, Admin |
 | UC19 | Quản lý chi nhánh | admin/branches | Admin |
 | UC20 | Kiểm duyệt đánh giá | admin/reviews | Admin |
+| UC21 | Quản lý danh sách sản phẩm yêu thích | catalog, account/wishlist | Customer |
 
 ### UC04 — tiêu chí đã duyệt cho bản frontend dùng dữ liệu mẫu
 

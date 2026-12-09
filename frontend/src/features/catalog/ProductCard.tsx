@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { cartApi } from '../../lib/api/cartApi'
+import { useWishlist } from '../wishlist/WishlistContext'
 import styles from './ProductCard.module.css'
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
@@ -30,6 +31,18 @@ export function ProductCard({ product, brandName, href, className = '', layout =
   const targetHref = href ?? (product.slug ? `/products/${product.slug}` : undefined)
   const isInStock = product.inStock !== false
   const [cartStatus, setCartStatus] = useState<'idle' | 'adding' | 'added'>('idle')
+  const { isWishlisted, toggleWishlist } = useWishlist()
+  const wishlisted = isWishlisted(product.id)
+
+  const handleToggleWishlist = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      await toggleWishlist(product.id)
+    } catch (err: unknown) {
+      const message = (err as { message?: string })?.message || 'Không thể cập nhật danh sách yêu thích'
+      if (typeof window !== 'undefined') window.alert(message)
+    }
+  }
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -80,15 +93,20 @@ export function ProductCard({ product, brandName, href, className = '', layout =
           <div className={styles.topActions}>
             <button
               type="button"
-              className={styles.actionCircleBtn}
-              title="Thêm vào yêu thích"
+              className={`${styles.actionCircleBtn} ${wishlisted ? styles.actionCircleBtnActive : ''}`}
+              title={wishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
               aria-label="Yêu thích"
-              onClick={e => {
-                e.stopPropagation()
-                alert('Đã thêm vào danh sách yêu thích!')
-              }}
+              aria-pressed={wishlisted}
+              onClick={handleToggleWishlist}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill={wishlisted ? 'currentColor' : 'none'}
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
               </svg>
             </button>

@@ -273,4 +273,14 @@ orders ||--o{ coupon_usages : "order_id"
 users ||--o{ reviews : "user_id"
 products ||--o{ reviews : "product_id"
 orders ||--o{ reviews : "order_id"
+
+entity wishlists {
+  * id : BIGINT <<PK>>
+  --
+  * user_id : BIGINT <<FK>>
+  * product_id : BIGINT <<FK>>
+  * created_at : DATETIME
+}
+users ||--o{ wishlists : "user_id"
+products ||--o{ wishlists : "product_id"
 @enduml

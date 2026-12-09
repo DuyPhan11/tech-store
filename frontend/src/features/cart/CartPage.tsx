@@ -440,17 +440,6 @@ export function CartPage() {
 
               <button
                 type="button"
-                className={styles.paypalBtn}
-                onClick={() => alert('Chuyển hướng đến cổng thanh toán PayPal...')}
-              >
-                <span>Thanh toán với</span>
-                <span className={styles.paypalText}>
-                  <em>Pay</em><strong>Pal</strong>
-                </span>
-              </button>
-
-              <button
-                type="button"
                 className={styles.multipleAddressesBtn}
                 onClick={goToCheckout}
               >
@@ -458,11 +447,10 @@ export function CartPage() {
               </button>
             </div>
 
-            {/* Zip Financing Teaser */}
+            {/* Supported Payment Methods Info */}
             <div className={styles.zipBanner}>
-              <span className={styles.zipTag}>zip</span>
-              <span>Sở hữu ngay, trả góp 0% lãi suất tới 6 tháng</span>
-              <a href="#zip" onClick={e => { e.preventDefault(); alert('Chính sách trả góp 0% lãi suất qua Zip / PayLater') }}>Tìm hiểu thêm</a>
+              <span className={styles.zipTag} style={{ background: '#0156FF', color: '#fff' }}>✓</span>
+              <span>Hỗ trợ thanh toán COD, VNPay và Ví MoMo</span>
             </div>
           </div>
         </div>

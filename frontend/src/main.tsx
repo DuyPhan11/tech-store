@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, useRoutes } from 'react-router'
 import { routes } from './app/routes'
 import { AuthProvider } from './features/auth/AuthContext'
+import { WishlistProvider } from './features/wishlist/WishlistContext'
 import './styles/tokens.css'
 
 function App() {
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <WishlistProvider>
+          <App />
+        </WishlistProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

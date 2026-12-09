@@ -33,3 +33,4 @@
 | UC18 | `UC18-admin-inventory.puml` | `admin-simple/18-admin-inventory.puml` ("updated") |
 | UC19 | `UC19-admin-branches.puml` | `admin-simple/17-admin-branches.puml` ("updated") |
 | UC20 | `UC20-admin-review-moderation.puml` | `admin-simple/20-admin-review-moderation.puml` ("updated") |
+| UC21 | `UC21-wishlist.puml` | Bổ sung theo ADR-033 (Sản phẩm yêu thích) |

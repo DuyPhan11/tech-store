@@ -146,14 +146,6 @@ export function MinicartFlyout({
             >
               Tiến hành đặt hàng
             </button>
-
-            <button
-              type="button"
-              className={styles.minicartPaypalBtn}
-              onClick={() => alert('Thanh toán nhanh qua PayPal (Mock)')}
-            >
-              Thanh toán nhanh với <span className={styles.paypalLogoText}><i>Pay</i><i>Pal</i></span>
-            </button>
           </div>
         </>
       )}

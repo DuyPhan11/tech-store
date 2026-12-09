@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { cartApi } from '../../../lib/api/cartApi'
 import { catalogApi } from '../../../lib/api/catalogApi'
+import { useWishlist } from '../../wishlist/WishlistContext'
 import type { HomeData } from './homeData'
 import type { CatalogProduct, PublicBrand, PublicCategory } from '../list/catalogTypes'
 import styles from './HomePage.module.css'
@@ -472,6 +473,7 @@ function mapCatalogProductToPreview(p: CatalogProduct, idx: number): ProductPrev
 
 export function HomePage({ data: _data }: { data?: HomeData }) {
   const navigate = useNavigate()
+  const { isWishlisted, toggleWishlist } = useWishlist()
   const [heroIndex, setHeroIndex] = useState(0)
   const [isHeroPaused, setIsHeroPaused] = useState(false)
   const [homeCategories, setHomeCategories] = useState(DEFAULT_HOME_CATEGORIES)
@@ -776,15 +778,16 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
                 <div className={styles.topActions}>
                   <button
                     type="button"
-                    className={styles.actionCircleBtn}
-                    title="Thêm vào yêu thích"
+                    className={`${styles.actionCircleBtn} ${isWishlisted(prod.id) ? styles.actionCircleBtnActive : ''}`}
+                    title={isWishlisted(prod.id) ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
                     aria-label="Yêu thích"
+                    aria-pressed={isWishlisted(prod.id)}
                     onClick={e => {
                       e.stopPropagation()
-                      alert('Đã thêm vào danh sách yêu thích!')
+                      void toggleWishlist(prod.id)
                     }}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill={isWishlisted(prod.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                     </svg>
                   </button>
@@ -930,15 +933,16 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
                 <div className={styles.topActions}>
                   <button
                     type="button"
-                    className={styles.actionCircleBtn}
-                    title="Thêm vào yêu thích"
+                    className={`${styles.actionCircleBtn} ${isWishlisted(item.id) ? styles.actionCircleBtnActive : ''}`}
+                    title={isWishlisted(item.id) ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
                     aria-label="Yêu thích"
+                    aria-pressed={isWishlisted(item.id)}
                     onClick={e => {
                       e.stopPropagation()
-                      alert('Đã thêm vào danh sách yêu thích!')
+                      void toggleWishlist(item.id)
                     }}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill={isWishlisted(item.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                     </svg>
                   </button>
@@ -1062,15 +1066,16 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
                 <div className={styles.topActions}>
                   <button
                     type="button"
-                    className={styles.actionCircleBtn}
-                    title="Thêm vào yêu thích"
+                    className={`${styles.actionCircleBtn} ${isWishlisted(item.id) ? styles.actionCircleBtnActive : ''}`}
+                    title={isWishlisted(item.id) ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
                     aria-label="Yêu thích"
+                    aria-pressed={isWishlisted(item.id)}
                     onClick={e => {
                       e.stopPropagation()
-                      alert('Đã thêm vào danh sách yêu thích!')
+                      void toggleWishlist(item.id)
                     }}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill={isWishlisted(item.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                     </svg>
                   </button>

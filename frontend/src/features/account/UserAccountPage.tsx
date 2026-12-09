@@ -5,6 +5,9 @@ import { Button } from '../../components/ui/Button'
 import { profileApi } from '../../lib/api/profileApi'
 import { orderApi } from '../../lib/api/orderApi'
 import { reviewApi } from '../../lib/api/reviewApi'
+import { cartApi } from '../../lib/api/cartApi'
+import { useWishlist } from '../wishlist/WishlistContext'
+import { Pagination } from '../catalog/list/Pagination'
 import type { AddressItem, AddressPayload, UserProfile } from './accountTypes'
 import type { OrderResponse } from '../orders/orderTypes'
 import type { ReviewResponse } from '../reviews/reviewTypes'
@@ -16,24 +19,38 @@ type TabType =
   | 'account_info'
   | 'addresses'
   | 'orders'
-  | 'downloadable'
-  | 'payment_methods'
-  | 'billing_agreements'
   | 'wishlist'
   | 'reviews'
-  | 'newsletters'
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
+const ORDERS_PAGE_SIZE = 5
+
+function paymentMethodLabel(method: string) {
+  if (method === 'COD') return 'Tiền mặt (COD)'
+  if (method === 'VNPAY') return 'VNPay'
+  if (method === 'MOMO') return 'Ví MoMo'
+  if (method === 'ONLINE_MOCK') return 'Online Mock'
+  return method
+}
 
 export function UserAccountPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, isAuthenticated, logout, updateUser } = useAuth()
+  const { items: wishlistItems, isLoading: loadingWishlist, removeFromWishlist } = useWishlist()
 
-  const initialTab: TabType = location.pathname.includes('/orders') ? 'orders' : 'dashboard'
+  const tabParam = new URLSearchParams(location.search).get('tab')
+  const initialTab: TabType = location.pathname.includes('/orders')
+    ? 'orders'
+    : tabParam === 'wishlist'
+      ? 'wishlist'
+      : 'dashboard'
   const [activeTab, setActiveTab] = useState<TabType>(initialTab)
   const [orders, setOrders] = useState<OrderResponse[]>([])
   const [loadingOrders, setLoadingOrders] = useState(false)
+  const [ordersPage, setOrdersPage] = useState(1)
+  const [wishlistPage, setWishlistPage] = useState(1)
+  const [reviewsPage, setReviewsPage] = useState(1)
 
   // State cho Modal chi tiết đơn hàng
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null)
@@ -461,48 +478,17 @@ export function UserAccountPage() {
 
             <button
               type="button"
-              className={`${styles.navItem} ${activeTab === 'downloadable' ? styles.activeNav : ''}`}
-              onClick={() => setActiveTab('downloadable')}
-            >
-              <span>Sản phẩm tải về</span>
-            </button>
-            <button
-              type="button"
-              className={`${styles.navItem} ${activeTab === 'payment_methods' ? styles.activeNav : ''}`}
-              onClick={() => setActiveTab('payment_methods')}
-            >
-              <span>Phương thức thanh toán đã lưu</span>
-            </button>
-            <button
-              type="button"
-              className={`${styles.navItem} ${activeTab === 'billing_agreements' ? styles.activeNav : ''}`}
-              onClick={() => setActiveTab('billing_agreements')}
-            >
-              <span>Thỏa thuận thanh toán</span>
-            </button>
-            <button
-              type="button"
               className={`${styles.navItem} ${activeTab === 'wishlist' ? styles.activeNav : ''}`}
               onClick={() => setActiveTab('wishlist')}
             >
               <span>Danh sách yêu thích</span>
             </button>
-
-            <div className={styles.navDivider} role="separator" />
-
             <button
               type="button"
               className={`${styles.navItem} ${activeTab === 'reviews' ? styles.activeNav : ''}`}
               onClick={() => setActiveTab('reviews')}
             >
               <span>Đánh giá sản phẩm của tôi</span>
-            </button>
-            <button
-              type="button"
-              className={`${styles.navItem} ${activeTab === 'newsletters' ? styles.activeNav : ''}`}
-              onClick={() => setActiveTab('newsletters')}
-            >
-              <span>Đăng ký nhận tin</span>
             </button>
 
             {isAuthenticated && (
@@ -528,11 +514,6 @@ export function UserAccountPage() {
             <p className={styles.sideWidgetText}>Bạn chưa có sản phẩm nào để so sánh.</p>
           </div>
 
-          {/* Widget 2: My Wish List */}
-          <div className={styles.sideWidget}>
-            <h3 className={styles.sideWidgetTitle}>Danh sách yêu thích</h3>
-            <p className={styles.sideWidgetText}>Bạn chưa có sản phẩm nào trong danh sách yêu thích.</p>
-          </div>
         </aside>
 
         {/* Right Main Content */}
@@ -607,15 +588,19 @@ export function UserAccountPage() {
                   </div>
 
                   <div className={styles.infoCol}>
-                    <h3 className={styles.subTitle}>Bản tin khuyến mãi</h3>
-                    <p className={styles.infoMuted}>Bạn đang đăng ký nhận thông tin ưu đãi từ Tech Store.</p>
+                    <h3 className={styles.subTitle}>Sản phẩm yêu thích</h3>
+                    <p className={styles.infoMuted}>
+                      {wishlistItems.length === 0
+                        ? 'Bạn chưa lưu sản phẩm yêu thích nào.'
+                        : `Bạn đang lưu ${wishlistItems.length} sản phẩm yêu thích.`}
+                    </p>
                     <div className={styles.actionLinks}>
                       <button
                         type="button"
                         className={styles.actionLink}
-                        onClick={() => setActiveTab('newsletters')}
+                        onClick={() => setActiveTab('wishlist')}
                       >
-                        Chỉnh sửa
+                        Xem danh sách
                       </button>
                     </div>
                   </div>
@@ -708,60 +693,100 @@ export function UserAccountPage() {
                     </Button>
                   </div>
                 ) : (
-                  <table className={styles.orderTable}>
-                    <thead>
-                      <tr>
-                        <th>Mã đơn</th>
-                        <th>Ngày đặt</th>
-                        <th>Sản phẩm</th>
-                        <th>Phương thức</th>
-                        <th>Tổng tiền</th>
-                        <th>Trạng thái</th>
-                        <th>Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.map(ord => (
-                        <tr key={ord.id}>
-                          <td><strong>#{ord.orderCode}</strong></td>
-                          <td>{formatDate(ord.createdAt)}</td>
-                          <td>{ord.itemSummary || 'Chi tiết trong đơn'}</td>
-                          <td>
-                            {ord.paymentMethod === 'COD' ? 'Tiền mặt khi nhận (COD)' : 'Chuyển khoản (Online Mock)'}
+                  <>
+                    <table className={`${styles.orderTable} ${styles.ordersFixedTable}`}>
+                      <colgroup>
+                        <col style={{ width: '188px' }} />
+                        <col style={{ width: '124px' }} />
+                        <col />
+                        <col style={{ width: '116px' }} />
+                        <col style={{ width: '108px' }} />
+                        <col style={{ width: '146px' }} />
+                        <col style={{ width: '154px' }} />
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th>Mã đơn</th>
+                          <th>Ngày đặt</th>
+                          <th>Sản phẩm</th>
+                          <th>Phương thức</th>
+                          <th>Tổng tiền</th>
+                          <th>Trạng thái</th>
+                          <th>Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orders
+                          .slice(
+                            (Math.min(ordersPage, Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE))) - 1) * ORDERS_PAGE_SIZE,
+                            Math.min(ordersPage, Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE))) * ORDERS_PAGE_SIZE
+                          )
+                          .map(ord => (
+                          <tr key={ord.id}>
+                            <td><strong>#{ord.orderCode}</strong></td>
+                            <td>{formatDate(ord.createdAt)}</td>
+                            <td>
+                            <span className={styles.cellClamp} title={ord.itemSummary || 'Chi tiết trong đơn'}>
+                              {ord.itemSummary || 'Chi tiết trong đơn'}
+                            </span>
                           </td>
-                          <td><strong>{currency.format(ord.finalAmount)}</strong></td>
-                          <td>{getStatusBadge(ord.status)}</td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                              <button
-                                type="button"
-                                className={styles.detailOrderBtn}
-                                onClick={() => handleOpenDetailModal(ord)}
-                              >
-                                Chi tiết
-                              </button>
-                              {ord.canCancel && (
+                            <td>{paymentMethodLabel(ord.paymentMethod)}</td>
+                            <td><strong>{currency.format(ord.finalAmount)}</strong></td>
+                            <td>{getStatusBadge(ord.status)}</td>
+                            <td>
+                              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                 <button
                                   type="button"
-                                  className={styles.cancelOrderBtn}
-                                  onClick={() => handleOpenCancelModal(ord)}
+                                  className={styles.detailOrderBtn}
+                                  onClick={() => handleOpenDetailModal(ord)}
                                 >
-                                  Hủy
+                                  Chi tiết
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                className={styles.reorderBtn}
-                                onClick={() => navigate('/products')}
-                              >
-                                Mua lại
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                                {ord.status === 'COMPLETED' || ord.status === 'CANCELLED' ? (
+                                  <button
+                                    type="button"
+                                    className={styles.reorderBtn}
+                                    onClick={() => navigate('/products')}
+                                  >
+                                    Mua lại
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={styles.cancelOrderBtn}
+                                    disabled={!ord.canCancel}
+                                    title={ord.canCancel ? 'Hủy đơn hàng' : 'Đơn hàng đang giao, không thể hủy'}
+                                    onClick={() => handleOpenCancelModal(ord)}
+                                  >
+                                    Hủy
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    {orders.length > ORDERS_PAGE_SIZE && (() => {
+                      const totalPages = Math.ceil(orders.length / ORDERS_PAGE_SIZE)
+                      const currentPage = Math.min(ordersPage, totalPages)
+                      const startIdx = (currentPage - 1) * ORDERS_PAGE_SIZE + 1
+                      const endIdx = Math.min(currentPage * ORDERS_PAGE_SIZE, orders.length)
+                      return (
+                        <div className={styles.paginationBar} aria-label="Phân trang đơn hàng">
+                          <span className={styles.pageInfo}>
+                            Hiển thị {startIdx}–{endIdx} / {orders.length} đơn hàng
+                          </span>
+                          <Pagination
+                            page={currentPage}
+                            pages={totalPages}
+                            onChange={setOrdersPage}
+                          />
+                        </div>
+                      )
+                    })()}
+                  </>
                 )}
               </div>
             </div>
@@ -840,11 +865,12 @@ export function UserAccountPage() {
           {/* TAB 4: ACCOUNT INFO & PASSWORD */}
           {activeTab === 'account_info' && (
             <div className={styles.tabPane}>
-              {/* Profile Details Form */}
-              <div className={styles.sectionBlock}>
-                <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Chỉnh sửa thông tin tài khoản</h2>
-                </div>
+              <div className={styles.twoColGrid} style={{ alignItems: 'start' }}>
+                {/* Profile Details Form */}
+                <div className={styles.sectionBlock}>
+                  <div className={styles.sectionHeader}>
+                    <h2 className={styles.sectionTitle}>Thông tin tài khoản</h2>
+                  </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '22px', paddingBottom: '18px', borderBottom: '1px solid #e2e8f0' }}>
                   {profile?.avatarUrl ? (
                     <img
@@ -943,89 +969,54 @@ export function UserAccountPage() {
                     {profileSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
                 </form>
-              </div>
-
-              {/* Change Password Form */}
-              <div className={styles.passwordSection}>
-                <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Đổi mật khẩu tài khoản</h2>
                 </div>
-                <form className={styles.infoForm} onSubmit={handlePasswordSubmit}>
-                  <div className={styles.formRow}>
-                    <label htmlFor="old-password">Mật khẩu hiện tại *</label>
-                    <input
-                      id="old-password"
-                      type="password"
-                      value={oldPassword}
-                      onChange={e => setOldPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu cũ"
-                      required
-                    />
+
+                {/* Change Password Form */}
+                <div className={styles.sectionBlock}>
+                  <div className={styles.sectionHeader}>
+                    <h2 className={styles.sectionTitle}>Đổi mật khẩu tài khoản</h2>
                   </div>
-                  <div className={styles.formRow}>
-                    <label htmlFor="new-password">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
-                    <input
-                      id="new-password"
-                      type="password"
-                      value={newPassword}
-                      onChange={e => setNewPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu mới"
-                      minLength={6}
-                      required
-                    />
-                  </div>
-                  <div className={styles.formRow}>
-                    <label htmlFor="confirm-password">Xác nhận mật khẩu mới *</label>
-                    <input
-                      id="confirm-password"
-                      type="password"
-                      value={confirmPassword}
-                      onChange={e => setConfirmPassword(e.target.value)}
-                      placeholder="Nhập lại mật khẩu mới"
-                      minLength={6}
-                      required
-                    />
-                  </div>
-                  <button type="submit" className={styles.saveBtnPill} disabled={passwordSaving}>
-                    {passwordSaving ? 'Đang xử lý...' : 'Cập nhật mật khẩu'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 5: DOWNLOADABLE PRODUCTS */}
-          {activeTab === 'downloadable' && (
-            <div className={styles.tabPane}>
-              <div className={styles.sectionBlock}>
-                <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Sản phẩm tải về</h2>
+                  <form className={styles.infoForm} onSubmit={handlePasswordSubmit}>
+                    <div className={styles.formRow}>
+                      <label htmlFor="old-password">Mật khẩu hiện tại *</label>
+                      <input
+                        id="old-password"
+                        type="password"
+                        value={oldPassword}
+                        onChange={e => setOldPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu cũ"
+                        required
+                      />
+                    </div>
+                    <div className={styles.formRow}>
+                      <label htmlFor="new-password">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+                      <input
+                        id="new-password"
+                        type="password"
+                        value={newPassword}
+                        onChange={e => setNewPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu mới"
+                        minLength={6}
+                        required
+                      />
+                    </div>
+                    <div className={styles.formRow}>
+                      <label htmlFor="confirm-password">Xác nhận mật khẩu mới *</label>
+                      <input
+                        id="confirm-password"
+                        type="password"
+                        value={confirmPassword}
+                        onChange={e => setConfirmPassword(e.target.value)}
+                        placeholder="Nhập lại mật khẩu mới"
+                        minLength={6}
+                        required
+                      />
+                    </div>
+                    <button type="submit" className={styles.saveBtnPill} disabled={passwordSaving}>
+                      {passwordSaving ? 'Đang xử lý...' : 'Cập nhật mật khẩu'}
+                    </button>
+                  </form>
                 </div>
-                <p className={styles.infoMuted}>Bạn chưa có sản phẩm kỹ thuật số hoặc tài liệu nào để tải về.</p>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 6: PAYMENT METHODS */}
-          {activeTab === 'payment_methods' && (
-            <div className={styles.tabPane}>
-              <div className={styles.sectionBlock}>
-                <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Phương thức thanh toán đã lưu</h2>
-                </div>
-                <p className={styles.infoMuted}>Bạn chưa lưu phương thức thanh toán trực tuyến nào.</p>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 7: BILLING AGREEMENTS */}
-          {activeTab === 'billing_agreements' && (
-            <div className={styles.tabPane}>
-              <div className={styles.sectionBlock}>
-                <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Thỏa thuận thanh toán</h2>
-                </div>
-                <p className={styles.infoMuted}>Bạn chưa có thỏa thuận thanh toán định kỳ nào.</p>
               </div>
             </div>
           )}
@@ -1035,14 +1026,116 @@ export function UserAccountPage() {
             <div className={styles.tabPane}>
               <div className={styles.sectionBlock}>
                 <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Danh sách sản phẩm yêu thích</h2>
+                  <h2 className={styles.sectionTitle}>Danh sách sản phẩm yêu thích ({wishlistItems.length})</h2>
                 </div>
-                <p className={styles.infoMuted} style={{ marginBottom: '16px' }}>
-                  Bạn chưa có sản phẩm nào trong danh sách yêu thích.
-                </p>
-                <Button variant="primary" className={styles.reorderBtn} onClick={() => navigate('/products')}>
-                  Khám phá sản phẩm ngay
-                </Button>
+                {loadingWishlist ? (
+                  <p className={styles.infoMuted}>Đang tải danh sách yêu thích...</p>
+                ) : wishlistItems.length === 0 ? (
+                  <>
+                    <p className={styles.infoMuted} style={{ marginBottom: '16px' }}>
+                      Bạn chưa có sản phẩm nào trong danh sách yêu thích.
+                    </p>
+                    <Button variant="primary" className={styles.reorderBtn} onClick={() => navigate('/products')}>
+                      Khám phá sản phẩm ngay
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {wishlistItems
+                        .slice(
+                          (Math.min(wishlistPage, Math.max(1, Math.ceil(wishlistItems.length / ORDERS_PAGE_SIZE))) - 1) * ORDERS_PAGE_SIZE,
+                          Math.min(wishlistPage, Math.max(1, Math.ceil(wishlistItems.length / ORDERS_PAGE_SIZE))) * ORDERS_PAGE_SIZE
+                        )
+                        .map(item => (
+                        <div
+                          key={item.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '16px',
+                            padding: '14px 4px',
+                            borderBottom: '1px solid #cacdd8',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
+                            <img
+                              src={item.productImage || 'https://images.unsplash.com/photo-1587831990711-23ca6441447b?w=200&auto=format&fit=crop&q=60'}
+                              alt={item.productName}
+                              style={{ width: '56px', height: '56px', objectFit: 'contain', borderRadius: '6px', background: '#f8fafc' }}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <a
+                                href={`/products/${item.productSlug}`}
+                                style={{ fontWeight: 600, color: '#0f172a', textDecoration: 'none', display: 'block' }}
+                              >
+                                {item.productName}
+                              </a>
+                              <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                                {item.brandName ? `${item.brandName} • ` : ''}SKU: {item.productSku} •{' '}
+                                <span style={{ color: item.inStock ? '#16a34a' : '#dc2626', fontWeight: 600 }}>
+                                  {item.inStock ? 'Còn hàng' : 'Hết hàng'}
+                                </span>
+                              </div>
+                              <div style={{ fontWeight: 700, color: '#0156FF', marginTop: '4px' }}>
+                                {currency.format(item.priceVnd)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              className={styles.reorderBtn}
+                              disabled={!item.inStock}
+                              style={!item.inStock ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+                              onClick={async () => {
+                                try {
+                                  const updatedCart = await cartApi.addItem(item.productId, 1)
+                                  window.dispatchEvent(new CustomEvent('techstore:cart-updated', { detail: updatedCart }))
+                                  setMessage(`Đã thêm "${item.productName}" vào giỏ hàng.`)
+                                } catch (err: unknown) {
+                                  setErrorMessage((err as Error)?.message || 'Không thể thêm vào giỏ hàng.')
+                                }
+                              }}
+                            >
+                              Thêm vào giỏ
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.cancelOrderBtn}
+                              onClick={() => {
+                                void removeFromWishlist(item.productId)
+                              }}
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {wishlistItems.length > ORDERS_PAGE_SIZE && (() => {
+                      const totalPages = Math.ceil(wishlistItems.length / ORDERS_PAGE_SIZE)
+                      const currentPage = Math.min(wishlistPage, totalPages)
+                      const startIdx = (currentPage - 1) * ORDERS_PAGE_SIZE + 1
+                      const endIdx = Math.min(currentPage * ORDERS_PAGE_SIZE, wishlistItems.length)
+                      return (
+                        <div className={styles.paginationBar} aria-label="Phân trang sản phẩm yêu thích">
+                          <span className={styles.pageInfo}>
+                            Hiển thị {startIdx}–{endIdx} / {wishlistItems.length} sản phẩm
+                          </span>
+                          <Pagination
+                            page={currentPage}
+                            pages={totalPages}
+                            onChange={setWishlistPage}
+                          />
+                        </div>
+                      )
+                    })()}
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -1059,56 +1152,76 @@ export function UserAccountPage() {
                 ) : myReviews.length === 0 ? (
                   <p className={styles.infoMuted}>Bạn chưa viết bài đánh giá sản phẩm nào.</p>
                 ) : (
-                  <table className={styles.orderTable}>
-                    <thead>
-                      <tr>
-                        <th>Sản phẩm</th>
-                        <th>Đơn hàng</th>
-                        <th>Đánh giá</th>
-                        <th>Nhận xét</th>
-                        <th>Trạng thái</th>
-                        <th>Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {myReviews.map(rev => (
-                        <tr key={rev.id}>
-                          <td>
-                            <button
-                              type="button"
-                              className={styles.actionLink}
-                              onClick={() => navigate(`/products/${rev.productSlug}`)}
-                            >
-                              {rev.productName}
-                            </button>
-                          </td>
-                          <td>#{rev.orderCode}</td>
-                          <td>{rev.rating} ★</td>
-                          <td>{rev.comment}</td>
-                          <td>
-                            <span
-                              className={`${styles.badge} ${
-                                rev.status === 'VISIBLE' ? styles.badgeCompleted : styles.badgeCancelled
-                              }`}
-                            >
-                              {rev.status === 'VISIBLE'
-                                ? 'Đang hiển thị'
-                                : rev.status === 'HIDDEN_BY_OWNER'
-                                  ? 'Bạn đã ẩn'
-                                  : 'Admin đã ẩn'}
-                            </span>
-                          </td>
-                          <td>
-                            {rev.status === 'VISIBLE' && (
+                  <>
+                    <table className={`${styles.orderTable} ${styles.ordersFixedTable}`}>
+                      <colgroup>
+                        <col style={{ width: '210px' }} />
+                        <col style={{ width: '172px' }} />
+                        <col style={{ width: '78px' }} />
+                        <col />
+                        <col style={{ width: '132px' }} />
+                        <col style={{ width: '115px' }} />
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th>Sản phẩm</th>
+                          <th>Đơn hàng</th>
+                          <th>Đánh giá</th>
+                          <th>Nhận xét</th>
+                          <th>Trạng thái</th>
+                          <th>Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {myReviews
+                          .slice(
+                            (Math.min(reviewsPage, Math.max(1, Math.ceil(myReviews.length / ORDERS_PAGE_SIZE))) - 1) * ORDERS_PAGE_SIZE,
+                            Math.min(reviewsPage, Math.max(1, Math.ceil(myReviews.length / ORDERS_PAGE_SIZE))) * ORDERS_PAGE_SIZE
+                          )
+                          .map(rev => (
+                          <tr key={rev.id}>
+                            <td>
                               <button
                                 type="button"
-                                className={styles.cancelOrderBtn}
-                                onClick={async () => {
-                                  try {
-                                    await reviewApi.hideReview(rev.id)
-                                    showToastSuccess('Đã ẩn đánh giá thành công.')
-                                    await fetchMyReviews()
-                                  } catch (err: unknown) {
+                                className={styles.actionLink}
+                                onClick={() => navigate(`/products/${rev.productSlug}`)}
+                                title={rev.productName}
+                                style={{ maxWidth: '100%', display: 'block', textAlign: 'left', textDecoration: 'none' }}
+                              >
+                                <span className={styles.reviewCommentWrap}>{rev.productName}</span>
+                              </button>
+                            </td>
+                            <td>#{rev.orderCode}</td>
+                            <td>{rev.rating} ★</td>
+                            <td>
+                              <span className={styles.reviewCommentWrap} title={rev.comment}>
+                                {rev.comment}
+                              </span>
+                            </td>
+                            <td>
+                              <span
+                                className={`${styles.badge} ${
+                                  rev.status === 'VISIBLE' ? styles.badgeCompleted : styles.badgeCancelled
+                                }`}
+                              >
+                                {rev.status === 'VISIBLE'
+                                  ? 'Đang hiển thị'
+                                  : rev.status === 'HIDDEN_BY_OWNER'
+                                    ? 'Bạn đã ẩn'
+                                    : 'Admin đã ẩn'}
+                              </span>
+                            </td>
+                            <td>
+                              {rev.status === 'VISIBLE' && (
+                                <button
+                                  type="button"
+                                  className={styles.cancelOrderBtn}
+                                  onClick={async () => {
+                                    try {
+                                      await reviewApi.hideReview(rev.id)
+                                      showToastSuccess('Đã ẩn đánh giá thành công.')
+                                      await fetchMyReviews()
+                                    } catch (err: unknown) {
                                     showToastError((err as Error)?.message || 'Không thể ẩn đánh giá.')
                                   }
                                 }}
@@ -1119,36 +1232,33 @@ export function UserAccountPage() {
                           </td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+
+                    {myReviews.length > ORDERS_PAGE_SIZE && (() => {
+                      const totalPages = Math.ceil(myReviews.length / ORDERS_PAGE_SIZE)
+                      const currentPage = Math.min(reviewsPage, totalPages)
+                      const startIdx = (currentPage - 1) * ORDERS_PAGE_SIZE + 1
+                      const endIdx = Math.min(currentPage * ORDERS_PAGE_SIZE, myReviews.length)
+                      return (
+                        <div className={styles.paginationBar} aria-label="Phân trang đánh giá">
+                          <span className={styles.pageInfo}>
+                            Hiển thị {startIdx}–{endIdx} / {myReviews.length} đánh giá
+                          </span>
+                          <Pagination
+                            page={currentPage}
+                            pages={totalPages}
+                            onChange={setReviewsPage}
+                          />
+                        </div>
+                      )
+                    })()}
+                  </>
                 )}
               </div>
             </div>
           )}
 
-          {/* TAB 10: NEWSLETTERS */}
-          {activeTab === 'newsletters' && (
-            <div className={styles.tabPane}>
-              <div className={styles.sectionBlock}>
-                <div className={styles.sectionHeader}>
-                  <h2 className={styles.sectionTitle}>Đăng ký nhận tin tức khuyến mãi</h2>
-                </div>
-                <label className={styles.checkboxLabel}>
-                  <input type="checkbox" defaultChecked />
-                  <span>Nhận email về các sản phẩm công nghệ mới, flash sale và mã giảm giá hàng tuần từ Tech Store.</span>
-                </label>
-                <div style={{ marginTop: '20px' }}>
-                  <button
-                    type="button"
-                    className={styles.saveBtnPill}
-                    onClick={() => showToastSuccess('Cài đặt bản tin đã được lưu thành công!')}
-                  >
-                    Lưu cài đặt
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </main>
       </div>
 

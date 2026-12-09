@@ -2,7 +2,7 @@
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 1.5rem 0 3.5rem;
+  padding: 1.5rem 0 5rem;
   box-sizing: border-box;
   font-family: var(--ts-font-family);
   color: var(--ts-color-text-main);
@@ -303,19 +303,25 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
+  min-height: 680px;
   box-sizing: border-box;
 }
 
 .tabPane {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  gap: 24px;
   width: 100%;
   box-sizing: border-box;
 }
 
 /* Section Block with Horizontal Underline Rule */
 .sectionBlock {
-  margin-bottom: 40px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24px;
   width: 100%;
 }
 
@@ -423,6 +429,23 @@
   border-collapse: collapse;
 }
 
+.ordersFixedTable {
+  table-layout: fixed;
+}
+
+.ordersFixedTable td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cancelOrderBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #f1f5f9;
+  color: #94a3b8;
+  border-color: #cbd5e1;
+}
+
 .orderTable th {
   padding: 0 14px 14px 0;
   border-bottom: 1px solid #cacdd8;
@@ -434,15 +457,39 @@
 }
 
 .orderTable td {
-  padding: 18px 14px 18px 0;
+  padding: 14px 14px 14px 0;
   border-bottom: 1px solid #cacdd8;
   font-size: 13px;
   color: #000000;
   vertical-align: middle;
+  height: 62px;
+  box-sizing: border-box;
 }
 
-.orderTable td:nth-child(5) {
+.orderTable td:nth-child(1),
+.orderTable td:nth-child(2),
+.orderTable td:nth-child(5),
+.orderTable td:nth-child(6) {
   white-space: nowrap;
+}
+
+.cellClamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.reviewCommentWrap {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+  white-space: normal;
 }
 
 /* Order Badges */
@@ -733,10 +780,74 @@
   opacity: 0.9;
 }
 
+.paginationBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.paginationBar nav {
+  margin-top: 0;
+}
+
+.pageInfo {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.pageButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pageBtn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pageBtn:hover:not(:disabled) {
+  border-color: var(--ts-color-primary);
+  color: var(--ts-color-primary);
+}
+
+.pageBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pageBtnActive {
+  background: var(--ts-color-primary);
+  border-color: var(--ts-color-primary);
+  color: #ffffff;
+}
+
+.pageBtnActive:hover:not(:disabled) {
+  color: #ffffff;
+}
+
 @media (max-width: 900px) {
   .accountLayout {
     grid-template-columns: 1fr;
     gap: 24px;
+  }
+
+  .mainContent {
+    min-height: auto;
   }
 
   .twoColGrid {

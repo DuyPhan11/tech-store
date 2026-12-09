@@ -685,3 +685,34 @@
 ### Contract change protocol
 - Nếu cần đổi API: tạo Issue / ADR, cập nhật file này + backend DTO + frontend type + tests **trong cùng PR hoặc hai PR có thứ tự phụ thuộc rõ**.
 - Không tự sửa endpoint ở UI để khớp mock data mà không sửa backend.
+
+### Wishlist DTO (UC21 - Đã triển khai)
+
+- **GET `/api/wishlist` (Quyền: `ROLE_CUSTOMER`)**
+  - Trả về danh sách sản phẩm yêu thích của người dùng hiện tại, sắp xếp mới nhất trước (`WishlistItemResponse[]`):
+    ```json
+    [
+      {
+        "id": 1,
+        "productId": 11,
+        "productName": "Laptop Asus Vivobook Go 14",
+        "productSlug": "laptop-asus-vivobook-go-14",
+        "productSku": "ASUS-GO14",
+        "productImage": "https://...",
+        "brandName": "ASUS",
+        "priceVnd": 20990000.00,
+        "inStock": true,
+        "createdAt": "2026-12-09T15:10:00"
+      }
+    ]
+    ```
+
+- **GET `/api/wishlist/ids` (Quyền: `ROLE_CUSTOMER`)**
+  - Trả về mảng `number[]` chứa các `productId` đang được yêu thích.
+
+- **POST `/api/wishlist/{productId}` (Quyền: `ROLE_CUSTOMER`)**
+  - Thêm sản phẩm `ACTIVE` vào danh sách yêu thích (idempotent: nếu chưa có trả `201 Created`, đã có trả `200 OK` cùng `WishlistItemResponse`).
+  - Lỗi `404 Not Found` nếu sản phẩm không tồn tại hoặc không ở trạng thái `ACTIVE`.
+
+- **DELETE `/api/wishlist/{productId}` (Quyền: `ROLE_CUSTOMER`)**
+  - Xóa sản phẩm khỏi danh sách yêu thích của người dùng hiện tại, trả `204 No Content`.

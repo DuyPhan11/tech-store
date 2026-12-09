@@ -3,12 +3,14 @@ import { useParams, useNavigate } from 'react-router'
 import { Button } from '../../../components/ui/Button'
 import { ApiError } from '../../../lib/api/apiClient'
 import { cartApi } from '../../../lib/api/cartApi'
+import { catalogApi } from '../../../lib/api/catalogApi'
 import { ProductCard } from '../ProductCard'
 import { ProductGallery } from './ProductGallery'
 import { ProductReviewsSection } from '../../reviews/ProductReviewsSection'
+import { useWishlist } from '../../wishlist/WishlistContext'
 import { apiProductDetailSource } from './apiProductDetailSource'
 import { categories as defaultCategories, brands as defaultBrands, catalogProducts } from '../catalogData'
-import type { CatalogOption, ProductDetail, ProductDetailSource } from '../list/catalogTypes'
+import type { CatalogOption, CatalogProduct, ProductDetail, ProductDetailSource } from '../list/catalogTypes'
 import styles from './ProductDetailPage.module.css'
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
@@ -40,6 +42,8 @@ export function ProductDetailPage({
   const [attempt, setAttempt] = useState(0)
   const [addingToCart, setAddingToCart] = useState(false)
   const [cartFeedback, setCartFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [liveRelatedProducts, setLiveRelatedProducts] = useState<CatalogProduct[] | null>(null)
+  const { isWishlisted, toggleWishlist } = useWishlist()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -72,6 +76,47 @@ export function ProductDetailPage({
 
     return () => controller.abort()
   }, [slug, source, attempt])
+
+  const loadedProductId = state.status === 'ready' ? state.data.id : null
+  const loadedCategoryId = state.status === 'ready' ? state.data.categoryId : null
+
+  useEffect(() => {
+    if (!loadedProductId || !loadedCategoryId) return
+    const controller = new AbortController()
+    catalogApi
+      .getProducts(
+        { keyword: '', category: loadedCategoryId, brand: '', sort: 'default', page: 1, size: 8 },
+        controller.signal
+      )
+      .then(async page => {
+        if (controller.signal.aborted) return
+        let filtered = page.products.filter(p => p.id !== loadedProductId)
+        if (filtered.length < 4) {
+          try {
+            const fallbackPage = await catalogApi.getProducts(
+              { keyword: '', category: '', brand: '', sort: 'default', page: 1, size: 12 },
+              controller.signal
+            )
+            if (controller.signal.aborted) return
+            const seen = new Set([loadedProductId, ...filtered.map(p => p.id)])
+            for (const p of fallbackPage.products) {
+              if (!seen.has(p.id)) {
+                filtered = [...filtered, p]
+                seen.add(p.id)
+                if (filtered.length >= 4) break
+              }
+            }
+          } catch {
+            // Keep whatever items were found in the primary category
+          }
+        }
+        setLiveRelatedProducts(filtered.slice(0, 4))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLiveRelatedProducts(null)
+      })
+    return () => controller.abort()
+  }, [loadedProductId, loadedCategoryId])
 
   if (state.status === 'loading') {
     return <p role="status" className={styles.message}>Đang tải thông tin sản phẩm…</p>
@@ -112,10 +157,10 @@ export function ProductDetailPage({
   const category = categories.find(c => c.id === product.categoryId)
   const categoryName = category?.name || product.categoryName
 
-  // Sản phẩm liên quan cùng danh mục (tối đa 4 sản phẩm, không gồm sản phẩm hiện tại)
-  const relatedProducts = catalogProducts
+  // Sản phẩm liên quan cùng danh mục từ DB (tối đa 4 sản phẩm, không gồm sản phẩm hiện tại)
+  const relatedProducts = (liveRelatedProducts ?? catalogProducts
     .filter(p => p.categoryId === product.categoryId && p.id !== product.id)
-    .slice(0, 4)
+    .slice(0, 4))
 
   const handleDecrease = () => {
     setQuantity(prev => Math.max(1, prev - 1))
@@ -276,6 +321,27 @@ export function ProductDetailPage({
               >
                 Mua ngay
               </Button>
+              <button
+                type="button"
+                className={`${styles.wishlistIconBtn} ${isWishlisted(product.id) ? styles.wishlistIconBtnActive : ''}`}
+                aria-label={isWishlisted(product.id) ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
+                title={isWishlisted(product.id) ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
+                aria-pressed={isWishlisted(product.id)}
+                onClick={() => {
+                  void toggleWishlist(product.id)
+                }}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill={isWishlisted(product.id) ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+              </button>
             </div>
 
             {cartFeedback && (
@@ -316,6 +382,87 @@ export function ProductDetailPage({
               </div>
             )}
           </div>
+
+          {relatedProducts.length > 0 && (
+            <div
+              style={{
+                marginTop: '20px',
+                paddingTop: '16px',
+                borderTop: '1px solid #e2e8f0',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '12px',
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
+                  Sản phẩm tương tự
+                </h3>
+                {product.categoryId && (
+                  <a
+                    href={`/products?category=${product.categoryId}`}
+                    style={{ fontSize: '12px', color: '#0156ff', textDecoration: 'none', fontWeight: 600 }}
+                  >
+                    Xem tất cả →
+                  </a>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '20px', rowGap: '4px' }}>
+                {relatedProducts.slice(0, 4).map(rel => (
+                  <a
+                    key={rel.id}
+                    href={`/products/${rel.slug}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '10px 2px',
+                      borderBottom: '1px solid #cacdd8',
+                      textDecoration: 'none',
+                      color: 'inherit',
+                      minWidth: 0,
+                    }}
+                  >
+                    <img
+                      src={rel.image}
+                      alt={rel.name}
+                      style={{
+                        width: '48px',
+                        height: '48px',
+                        objectFit: 'contain',
+                        flexShrink: 0,
+                        borderRadius: '4px',
+                      }}
+                    />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          color: '#0f172a',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          lineHeight: 1.3,
+                        }}
+                      >
+                        {rel.name}
+                      </div>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#0156ff', marginTop: '4px' }}>
+                        {currency.format(rel.priceVnd)}
+                      </div>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
