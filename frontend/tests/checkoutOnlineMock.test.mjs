@@ -89,12 +89,87 @@ test('checkoutApi.checkout sends ONLINE_MOCK with mockPaymentSuccess and surface
   }
 })
 
-test('CheckoutPage renders ONLINE_MOCK option and CheckoutSuccessPage renders PAID status', () => {
+test('checkoutApi VNPAY create/confirm and CheckoutSuccessPage render VNPAY/ONLINE_MOCK PAID status', async () => {
+  const { checkoutApi } = checkoutApiModule
   const { CheckoutPage } = checkoutPageModule
   const { CheckoutSuccessPage } = successPageModule
+  const original = globalThis.fetch
+  const calls = []
+
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) })
+    if (String(url).includes('/payments/vnpay/create')) {
+      return new globalThis.Response(
+        JSON.stringify({
+          paymentUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=VNP123',
+          txnRef: 'VNP123',
+          amountVnd: 18990000,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+    return new globalThis.Response(
+      JSON.stringify({
+        orderId: 25,
+        orderCode: 'ORD-VNP-1',
+        status: 'PENDING',
+        paymentMethod: 'VNPAY',
+        paymentStatus: 'PAID',
+        finalAmount: 18990000,
+        items: [],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )
+  }
+
+  try {
+    const created = await checkoutApi.createVnpayPayment({
+      source: 'BUY_NOW',
+      productId: 1,
+      quantity: 1,
+      branchId: 1,
+      paymentMethod: 'VNPAY',
+      recipientName: 'Nguyễn Văn A',
+      recipientPhone: '0901234567',
+      shippingAddress: '123 Lê Lợi, TP.HCM',
+    })
+    assert.match(created.paymentUrl, /sandbox\.vnpayment\.vn/)
+    assert.equal(created.txnRef, 'VNP123')
+
+    const confirmed = await checkoutApi.confirmVnpayPayment({
+      vnp_TxnRef: 'VNP123',
+      vnp_ResponseCode: '00',
+      vnp_SecureHash: 'abc',
+    })
+    assert.equal(confirmed.paymentMethod, 'VNPAY')
+    assert.equal(confirmed.paymentStatus, 'PAID')
+  } finally {
+    globalThis.fetch = original
+  }
 
   const checkoutHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CheckoutPage)))
   assert.match(checkoutHtml, /Đang chuẩn bị thông tin thanh toán/)
+
+  const vnpaySuccessHtml = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      {
+        initialEntries: [{
+          pathname: '/checkout/success',
+          state: {
+            orderCode: 'ORD-VNP-99',
+            customerName: 'Nguyễn Văn A',
+            paymentMethod: 'VNPAY',
+            paymentStatus: 'PAID',
+            grandTotal: 18990000,
+          },
+        }],
+      },
+      createElement(CheckoutSuccessPage)
+    )
+  )
+  assert.match(vnpaySuccessHtml, /VNPay/)
+  assert.match(vnpaySuccessHtml, /Đã thanh toán \(PAID\)/)
 
   const successHtml = renderToStaticMarkup(
     createElement(

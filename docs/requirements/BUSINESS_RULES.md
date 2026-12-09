@@ -18,7 +18,8 @@
 - Chỉ `PENDING`/`CONFIRMED` hủy được (`CANCELLED`).
 - COD: Payment `UNPAID`, hoàn tất COD mới chuyển `PAID`; hủy COD chưa thu: `CANCELLED`.
 - ONLINE_MOCK thành công: `PAID` + tạo đơn; giả lập thất bại: KHÔNG tạo Order/Payment/CouponUsage, không trừ kho, không sửa giỏ.
-- Hủy online đã trả: giả lập hoàn tiền rồi `REFUNDED`; trạng thái `orders.payment_status` và `payments.status` khớp.
+- VNPAY Sandbox (ADR-031): bước tạo URL chỉ kiểm tra hợp lệ và ký `HMAC-SHA512`, chưa trừ kho/tạo đơn; chỉ khi VNPay trả về `vnp_ResponseCode = "00"` và chữ ký hợp lệ mới khóa/trừ tồn kho, tạo Order/Payment (`PAID`) và xóa giỏ hàng đã đặt. Thất bại hoặc hủy: KHÔNG tạo đơn, không trừ kho, không sửa giỏ.
+- Hủy online đã trả (`ONLINE_MOCK` / `VNPAY`): giả lập hoàn tiền rồi `REFUNDED`; trạng thái `orders.payment_status` và `payments.status` khớp.
 - Chống tạo đơn trùng khi retry (idempotency design được chốt trước khi code checkout).
 
 ## 4. Coupon

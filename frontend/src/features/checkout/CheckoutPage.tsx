@@ -72,8 +72,7 @@ export function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>('manual')
   const [branchId, setBranchId] = useState<number>(1)
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard')
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'ONLINE_MOCK'>('COD')
-  const [mockPaymentSuccess, setMockPaymentSuccess] = useState<boolean>(true)
+  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VNPAY'>('COD')
   const [note, setNote] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -338,13 +337,18 @@ export function CheckoutPage() {
         quantity: isBuyNow ? items[0]?.quantity : undefined,
         branchId: branchId,
         paymentMethod,
-        mockPaymentSuccess: paymentMethod === 'ONLINE_MOCK' ? mockPaymentSuccess : undefined,
         couponCode: appliedCoupon?.code ?? null,
         recipientName: recipientFullName,
         recipientPhone: phone.trim(),
         shippingAddress: fullShippingAddress,
         notes: note.trim() || null,
         idempotencyKey,
+      }
+
+      if (paymentMethod === 'VNPAY') {
+        const vnpay = await checkoutApi.createVnpayPayment(payload)
+        window.location.assign(vnpay.paymentUrl)
+        return
       }
 
       const response: CheckoutResponse = await checkoutApi.checkout(payload)
@@ -667,45 +671,19 @@ export function CheckoutPage() {
                 </div>
               </label>
 
-              <label className={`${styles.radioCard} ${paymentMethod === 'ONLINE_MOCK' ? styles.activeRadio : ''}`}>
+              <label className={`${styles.radioCard} ${paymentMethod === 'VNPAY' ? styles.activeRadio : ''}`}>
                 <input
                   type="radio"
                   name="payment"
-                  value="ONLINE_MOCK"
-                  checked={paymentMethod === 'ONLINE_MOCK'}
-                  onChange={() => setPaymentMethod('ONLINE_MOCK')}
+                  value="VNPAY"
+                  checked={paymentMethod === 'VNPAY'}
+                  onChange={() => setPaymentMethod('VNPAY')}
                 />
                 <div className={styles.radioLabel}>
-                  <strong>Chuyển khoản Ngân hàng / Thẻ ATM, Visa (ONLINE_MOCK)</strong>
-                  <span>Thanh toán trực tuyến giả lập tức thì qua cổng ngân hàng</span>
+                  <strong>Thanh toán qua VNPay Sandbox (ATM / QR / Thẻ quốc tế)</strong>
+                  <span>Chuyển hướng đến cổng thanh toán VNPay Sandbox để xác thực giao dịch an toàn</span>
                 </div>
               </label>
-
-              {paymentMethod === 'ONLINE_MOCK' && (
-                <div className={styles.mockOutcomeBox} role="group" aria-label="Kết quả thanh toán giả lập">
-                  <p className={styles.mockOutcomeTitle}>Tùy chọn giả lập cổng thanh toán:</p>
-                  <div className={styles.mockOutcomeOptions}>
-                    <label className={styles.mockOutcomeOption}>
-                      <input
-                        type="radio"
-                        name="mockPaymentSuccess"
-                        checked={mockPaymentSuccess === true}
-                        onChange={() => setMockPaymentSuccess(true)}
-                      />
-                      <span>Thanh toán thành công (Giả lập)</span>
-                    </label>
-                    <label className={styles.mockOutcomeOption}>
-                      <input
-                        type="radio"
-                        name="mockPaymentSuccess"
-                        checked={mockPaymentSuccess === false}
-                        onChange={() => setMockPaymentSuccess(false)}
-                      />
-                      <span>Thanh toán thất bại (Giả lập)</span>
-                    </label>
-                  </div>
-                </div>
-              )}
             </div>
           </section>
         </div>

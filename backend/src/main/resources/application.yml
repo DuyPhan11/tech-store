@@ -51,3 +51,8 @@ app:
     admin-password: ${DEMO_ADMIN_PASSWORD:Admin@123}
     staff-password: ${DEMO_STAFF_PASSWORD:Staff@123}
     customer-password: ${DEMO_CUSTOMER_PASSWORD:Customer@123}
+  vnpay:
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    return-url: ${VNPAY_RETURN_URL:http://localhost:5173/checkout/vnpay-return}

@@ -4,6 +4,7 @@ import type {
   CheckoutResponse,
   CouponPreviewRequest,
   CouponPreviewResponse,
+  VnpayCreateResponse,
 } from '../../features/checkout/checkoutTypes'
 
 export const checkoutApi = {
@@ -31,6 +32,27 @@ export const checkoutApi = {
     return apiFetch<CouponPreviewResponse>('/checkout/coupon-preview', {
       method: 'POST',
       body: JSON.stringify(request),
+    })
+  },
+
+  /**
+   * Khởi tạo phiên thanh toán VNPay Sandbox (ROLE_CUSTOMER).
+   * Trả về URL redirect sang cổng thanh toán VNPay; chưa trừ kho/tạo đơn.
+   */
+  createVnpayPayment(request: CheckoutRequest): Promise<VnpayCreateResponse> {
+    return apiFetch<VnpayCreateResponse>('/payments/vnpay/create', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    })
+  },
+
+  /**
+   * Xác thực tham số VNPay trả về trên return URL và hoàn tất tạo đơn PAID.
+   */
+  confirmVnpayPayment(params: Record<string, string>): Promise<CheckoutResponse> {
+    return apiFetch<CheckoutResponse>('/payments/vnpay/confirm', {
+      method: 'POST',
+      body: JSON.stringify(params),
     })
   },
 }
