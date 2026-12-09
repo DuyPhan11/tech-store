@@ -8,9 +8,9 @@ actor "Nhân viên / Admin" as U
 boundary "Màn hình tồn kho" as UI
 control "AdminInventoryController" as C
 control "InventoryAdminService" as S
-database "Branch / Product" as Branches
-database "Inventory" as Stock
-database "AuditLog" as Audit
+entity "Branch / Product" as Branches
+entity "Inventory" as Stock
+entity "AuditLog" as Audit
 U -> UI: Điều chỉnh / chuyển hàng
 alt Điều chỉnh INBOUND / OUTBOUND / SET
     UI -> C: POST /api/admin/inventories/adjust

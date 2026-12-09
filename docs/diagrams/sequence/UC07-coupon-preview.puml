@@ -9,8 +9,8 @@ boundary "Màn hình checkout" as UI
 control "CouponPreviewController" as C
 control "CouponPreviewService" as S
 control "CouponService" as V
-database "User / CartItem / Product" as Items
-database "Coupon / CouponUsage" as Coupons
+entity "User / CartItem / Product" as Items
+entity "Coupon / CouponUsage" as Coupons
 U -> UI: Nhập mã giảm giá
 UI -> C: POST /api/checkout/coupon-preview
 C -> S: preview(userId, request)

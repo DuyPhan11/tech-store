@@ -8,8 +8,8 @@ actor "Admin" as U
 boundary "Màn hình đánh giá" as UI
 control "ReviewController" as C
 control "ReviewService" as S
-database "Review" as Reviews
-database "AuditLog" as Audit
+entity "Review" as Reviews
+entity "AuditLog" as Audit
 U -> UI: Chọn đánh giá vi phạm
 UI -> C: hideReview(reviewId, reason)
 C -> S: hideReview(admin, reviewId)

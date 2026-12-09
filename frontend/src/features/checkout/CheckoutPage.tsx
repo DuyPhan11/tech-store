@@ -72,7 +72,7 @@ export function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>('manual')
   const [branchId, setBranchId] = useState<number>(1)
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard')
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VNPAY'>('COD')
+  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'VNPAY' | 'MOMO'>('COD')
   const [note, setNote] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -348,6 +348,12 @@ export function CheckoutPage() {
       if (paymentMethod === 'VNPAY') {
         const vnpay = await checkoutApi.createVnpayPayment(payload)
         window.location.assign(vnpay.paymentUrl)
+        return
+      }
+
+      if (paymentMethod === 'MOMO') {
+        const momo = await checkoutApi.createMomoPayment(payload)
+        window.location.assign(momo.payUrl)
         return
       }
 
@@ -682,6 +688,20 @@ export function CheckoutPage() {
                 <div className={styles.radioLabel}>
                   <strong>Thanh toán qua VNPay Sandbox (ATM / QR / Thẻ quốc tế)</strong>
                   <span>Chuyển hướng đến cổng thanh toán VNPay Sandbox để xác thực giao dịch an toàn</span>
+                </div>
+              </label>
+
+              <label className={`${styles.radioCard} ${paymentMethod === 'MOMO' ? styles.activeRadio : ''}`}>
+                <input
+                  type="radio"
+                  name="payment"
+                  value="MOMO"
+                  checked={paymentMethod === 'MOMO'}
+                  onChange={() => setPaymentMethod('MOMO')}
+                />
+                <div className={styles.radioLabel}>
+                  <strong>Thanh toán qua Ví MoMo Sandbox (QR / ATM / Thẻ quốc tế)</strong>
+                  <span>Chuyển hướng đến cổng thanh toán Ví MoMo Sandbox để xác thực giao dịch</span>
                 </div>
               </label>
             </div>

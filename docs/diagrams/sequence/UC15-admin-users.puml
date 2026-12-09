@@ -8,8 +8,8 @@ actor "Admin" as U
 boundary "Màn hình người dùng" as UI
 control "AdminUserController" as C
 control "UserService" as S
-database "User" as Users
-database "UserRole / Role" as Roles
+entity "User" as Users
+entity "UserRole / Role" as Roles
 U -> UI: Khóa / mở khóa / phân vai trò
 UI -> C: updateUser(userId, changes)
 C -> S: updateUser(actor, target, changes)

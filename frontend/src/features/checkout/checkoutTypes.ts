@@ -29,7 +29,7 @@ export interface CheckoutRequest {
   productId?: number
   quantity?: number
   branchId: number
-  paymentMethod: 'COD' | 'ONLINE_MOCK' | 'VNPAY'
+  paymentMethod: 'COD' | 'ONLINE_MOCK' | 'VNPAY' | 'MOMO'
   mockPaymentSuccess?: boolean
   couponCode?: string | null
   recipientName: string
@@ -58,6 +58,13 @@ export interface CouponPreviewResponse {
 export interface VnpayCreateResponse {
   paymentUrl: string
   txnRef: string
+  amountVnd: number
+}
+
+export interface MomoCreateResponse {
+  payUrl: string
+  orderId: string
+  requestId: string
   amountVnd: number
 }
 

@@ -8,9 +8,9 @@ actor "Khách" as U
 boundary "Màn hình đăng ký" as UI
 control "AuthController" as C
 control "AuthService" as S
-database "EmailVerification" as OTP
+entity "EmailVerification" as OTP
 participant "EmailService" as Mail
-database "User / Role / Cart" as DB
+entity "User / Role / Cart" as DB
 U -> UI: Yêu cầu mã OTP
 UI -> C: POST /register/request-otp
 C -> S: requestRegisterOtp(email)

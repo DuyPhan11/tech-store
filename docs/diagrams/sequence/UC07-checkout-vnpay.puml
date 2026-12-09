@@ -1,0 +1,51 @@
+@startuml
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+title sd Đặt hàng thanh toán qua VNPay Sandbox
+actor "Khách hàng" as U
+boundary "Màn hình checkout /\nVNPayReturnPage" as UI
+boundary "Cổng VNPay Sandbox" as VNP
+control "VnpayController" as C
+control "VnpayService" as VS
+control "CheckoutService" as CS
+entity "Cart / Product" as Cart
+entity "Branch / Inventory" as Stock
+entity "Order / Payment / Coupon" as OrderEnt
+
+U -> UI: Chọn VNPAY và bấm Đặt hàng
+UI -> C: POST /api/payments/vnpay/create
+C -> VS: createPaymentUrl(userId, request, clientIp)
+VS -> CS: validateAndQuoteForVnpay(userId, request)
+CS -> Cart: resolveItems(CART / BUY_NOW)
+CS -> Stock: checkActiveBranchAndStock()
+CS -> OrderEnt: validateCouponAndQuote()
+CS --> VS: finalAmount
+VS -> VS: Lưu phiên chờ (txnRef) & ký HMAC-SHA512
+VS --> UI: 200 OK (paymentUrl, txnRef)
+UI -> VNP: Chuyển hướng sang VNPay Sandbox
+U -> VNP: Thanh toán thẻ test / hủy
+VNP --> UI: Redirect /checkout/vnpay-return?vnp_*
+UI -> C: POST /api/payments/vnpay/confirm (vnp_*)
+C -> VS: confirmPayment(userId, vnpParams)
+VS -> VS: verifySignature(HMAC-SHA512), check txnRef & amount
+alt vnp_ResponseCode = "00" & chữ ký hợp lệ
+    group Transaction (Idempotent theo txnRef)
+        VS -> CS: completeVnpayCheckout(userId, request, vnp_TransactionNo)
+        CS -> Stock: lock & decreaseStock()
+        CS -> OrderEnt: createOrder(PENDING), createPayment(VNPAY, PAID)
+        opt Có coupon
+            CS -> OrderEnt: saveUsage(ACTIVE) & increaseUsedCount()
+        end
+        opt source = CART
+            CS -> Cart: removeSelectedItems()
+        end
+    end
+    VS --> UI: 200 OK (CheckoutResponse)
+    UI --> U: Đặt hàng thành công (PAID)
+else Hủy thanh toán hoặc sai chữ ký
+    VS --> UI: 400 Bad Request
+    UI --> U: Thông báo lỗi (không tạo đơn, không trừ kho)
+end
+@enduml

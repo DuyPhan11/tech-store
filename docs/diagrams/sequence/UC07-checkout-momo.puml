@@ -1,0 +1,53 @@
+@startuml
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+title sd Đặt hàng thanh toán qua Ví MoMo Sandbox
+actor "Khách hàng" as U
+boundary "Màn hình checkout /\nMomoReturnPage" as UI
+boundary "Cổng MoMo Sandbox" as MOMO
+control "MomoController" as C
+control "MomoService" as MS
+control "CheckoutService" as CS
+entity "Cart / Product" as Cart
+entity "Branch / Inventory" as Stock
+entity "Order / Payment / Coupon" as OrderEnt
+
+U -> UI: Chọn MOMO và bấm Đặt hàng
+UI -> C: POST /api/payments/momo/create
+C -> MS: createPayment(userId, request)
+MS -> CS: validateAndQuoteForVnpay(userId, request)
+CS -> Cart: resolveItems(CART / BUY_NOW)
+CS -> Stock: checkActiveBranchAndStock()
+CS -> OrderEnt: validateCouponAndQuote()
+CS --> MS: finalAmount
+MS -> MOMO: POST /v2/gateway/api/create (HMAC-SHA256)
+MOMO --> MS: payUrl, resultCode = 0
+MS -> MS: Lưu phiên chờ (orderId)
+MS --> UI: 200 OK (payUrl, orderId)
+UI -> MOMO: Chuyển hướng sang Cổng MoMo Sandbox
+U -> MOMO: Thanh toán QR / hủy
+MOMO --> UI: Redirect /checkout/momo-return?orderId=...&signature=...
+UI -> C: POST /api/payments/momo/confirm (momoParams)
+C -> MS: confirmPayment(userId, momoParams)
+MS -> MS: verifyRedirectSignature(HMAC-SHA256), check orderId & amount
+alt resultCode = "0" & chữ ký hợp lệ
+    group Transaction (Idempotent theo orderId)
+        MS -> CS: completeMomoCheckout(userId, request, transId)
+        CS -> Stock: lock & decreaseStock()
+        CS -> OrderEnt: createOrder(PENDING), createPayment(MOMO, PAID)
+        opt Có coupon
+            CS -> OrderEnt: saveUsage(ACTIVE) & increaseUsedCount()
+        end
+        opt source = CART
+            CS -> Cart: removeSelectedItems()
+        end
+    end
+    MS --> UI: 200 OK (CheckoutResponse)
+    UI --> U: Đặt hàng thành công (PAID)
+else Hủy thanh toán hoặc sai chữ ký
+    MS --> UI: 400 Bad Request
+    UI --> U: Thông báo lỗi (không tạo đơn, không trừ kho)
+end
+@enduml

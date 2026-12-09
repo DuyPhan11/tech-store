@@ -9,7 +9,7 @@ boundary "Màn hình sản phẩm" as UI
 control "AdminProductController" as C
 control "AdminProductService" as S
 participant "Cloudinary" as Cloud
-database "Product / ProductImage" as Products
+entity "Product / ProductImage" as Products
 U -> UI: Thêm / sửa sản phẩm, chọn ảnh
 UI -> C: POST|PUT /api/admin/products (data, files)
 C -> S: createProduct / updateProduct(request, files)

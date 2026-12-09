@@ -8,10 +8,10 @@ actor "Khách hàng" as Customer
 boundary "Màn hình sản phẩm" as Screen
 control "ProductController" as Controller
 control "ProductService" as Service
-database "Product / Category / Brand" as Products
-database "ProductImage" as Images
-database "Inventory" as Stock
-database "Review" as Reviews
+entity "Product / Category / Brand" as Products
+entity "ProductImage" as Images
+entity "Inventory" as Stock
+entity "Review" as Reviews
 Customer -> Screen: searchProducts(filters)
 Screen -> Controller: GET /api/products?q,category,brand,min,max,sort,page
 Controller -> Service: getProducts(filters)

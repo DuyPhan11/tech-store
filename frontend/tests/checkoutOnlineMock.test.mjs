@@ -191,4 +191,83 @@ test('checkoutApi VNPAY create/confirm and CheckoutSuccessPage render VNPAY/ONLI
   )
   assert.match(successHtml, /Online Mock/)
   assert.match(successHtml, /Đã thanh toán \(PAID\)/)
+
+  const momoSuccessHtml = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      {
+        initialEntries: [{
+          pathname: '/checkout/success',
+          state: {
+            orderCode: 'ORD-MOMO-99',
+            customerName: 'Nguyễn Văn A',
+            paymentMethod: 'MOMO',
+            paymentStatus: 'PAID',
+            grandTotal: 18990000,
+          },
+        }],
+      },
+      createElement(CheckoutSuccessPage)
+    )
+  )
+  assert.match(momoSuccessHtml, /Ví MoMo/)
+  assert.match(momoSuccessHtml, /Đã thanh toán \(PAID\)/)
+})
+
+test('checkoutApi MOMO create/confirm sends POST to /payments/momo/*', async () => {
+  const { checkoutApi } = checkoutApiModule
+  const original = globalThis.fetch
+  const calls = []
+
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) })
+    if (String(url).includes('/payments/momo/create')) {
+      return new globalThis.Response(
+        JSON.stringify({
+          payUrl: 'https://test-payment.momo.vn/v2/gateway/pay?t=MOMO123',
+          orderId: 'MOMO123',
+          requestId: 'MOMO123',
+          amountVnd: 18990000,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+    return new globalThis.Response(
+      JSON.stringify({
+        orderId: 26,
+        orderCode: 'ORD-MOMO-1',
+        status: 'PENDING',
+        paymentMethod: 'MOMO',
+        paymentStatus: 'PAID',
+        finalAmount: 18990000,
+        items: [],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )
+  }
+
+  try {
+    const created = await checkoutApi.createMomoPayment({
+      source: 'BUY_NOW',
+      productId: 1,
+      quantity: 1,
+      branchId: 1,
+      paymentMethod: 'MOMO',
+      recipientName: 'Nguyễn Văn A',
+      recipientPhone: '0901234567',
+      shippingAddress: '123 Lê Lợi, TP.HCM',
+    })
+    assert.match(created.payUrl, /test-payment\.momo\.vn/)
+    assert.equal(created.orderId, 'MOMO123')
+
+    const confirmed = await checkoutApi.confirmMomoPayment({
+      orderId: 'MOMO123',
+      resultCode: '0',
+      signature: 'abc',
+    })
+    assert.equal(confirmed.paymentMethod, 'MOMO')
+    assert.equal(confirmed.paymentStatus, 'PAID')
+  } finally {
+    globalThis.fetch = original
+  }
 })

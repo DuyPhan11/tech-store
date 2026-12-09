@@ -8,9 +8,9 @@ actor "Khách hàng" as U
 boundary "Màn hình checkout" as UI
 control "CheckoutController" as C
 control "CheckoutService" as S
-database "Cart / Product" as Cart
-database "Branch / Inventory" as Stock
-database "Order / Payment / Coupon" as DB
+entity "Cart / Product" as Cart
+entity "Branch / Inventory" as Stock
+entity "Order / Payment / Coupon" as DB
 U -> UI: Xác nhận thanh toán ONLINE_MOCK
 UI -> C: checkout(request)
 C -> S: checkout(user, request)

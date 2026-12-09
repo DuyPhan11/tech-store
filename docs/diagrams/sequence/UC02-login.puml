@@ -8,7 +8,7 @@ actor "Người dùng" as U
 boundary "Màn hình đăng nhập" as UI
 control "AuthController" as C
 control "AuthService" as S
-database "User / Role" as DB
+entity "User / Role" as DB
 participant "JwtTokenProvider" as JWT
 U -> UI: Nhập email/SĐT và mật khẩu
 UI -> C: POST /api/auth/login

@@ -9,9 +9,9 @@ boundary "Màn hình đơn hàng" as UI
 control "OrderController" as C
 control "OrderService" as S
 control "OrderCancellationService" as X
-database "Order" as Orders
-database "Inventory" as Stock
-database "Payment / CouponUsage" as Other
+entity "Order" as Orders
+entity "Inventory" as Stock
+entity "Payment / CouponUsage" as Other
 U -> UI: Mở đơn hàng của tôi
 UI -> C: GET /api/orders/me
 C -> S: getMyOrders(user)

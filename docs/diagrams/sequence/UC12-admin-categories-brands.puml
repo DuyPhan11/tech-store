@@ -8,8 +8,8 @@ actor "Admin" as U
 boundary "Màn hình danh mục / hãng" as UI
 control "AdminCategoryController /\nAdminBrandController" as C
 control "AdminCatalogService" as S
-database "Category" as Categories
-database "Brand" as Brands
+entity "Category" as Categories
+entity "Brand" as Brands
 U -> UI: Thêm / sửa / vô hiệu hóa (không xóa vật lý)
 UI -> C: POST|PUT /api/admin/{categories|brands}[/{id}]\nhoặc PATCH .../{id}/status
 C -> C: SecurityConfig + @PreAuthorize: ROLE_ADMIN
