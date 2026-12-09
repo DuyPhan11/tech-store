@@ -93,8 +93,69 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public BigDecimal validateAndQuoteForVnpay(Long userId, CheckoutRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng với ID: " + userId));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new AccountLockedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
+        }
+        if (request.getBranchId() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn chi nhánh xử lý đơn hàng");
+        }
+        Branch branch = branchRepository.findById(request.getBranchId())
+                .orElseThrow(() -> new IllegalArgumentException("Chi nhánh không tồn tại"));
+        if (branch.getStatus() != ActiveStatus.ACTIVE) {
+            throw new IllegalArgumentException("Chi nhánh '" + branch.getName() + "' hiện đang tạm ngưng hoạt động");
+        }
+
+        List<ItemToOrder> itemsToOrder = collectItemsToOrder(userId, request, new ArrayList<>());
+        BigDecimal totalItemsAmount = BigDecimal.ZERO;
+        for (ItemToOrder item : itemsToOrder) {
+            Inventory inv = inventoryRepository.findByProductIdAndBranchId(item.product.getId(), branch.getId())
+                    .orElse(null);
+            int currentStock = inv != null ? inv.getQuantity() : 0;
+            if (inv == null || currentStock < item.quantity) {
+                throw new InsufficientStockException(
+                        "Sản phẩm '" + item.product.getName() + "' tại chi nhánh '" + branch.getName() +
+                                "' không đủ số lượng tồn kho (còn " + currentStock + ", yêu cầu " + item.quantity + ")"
+                );
+            }
+            totalItemsAmount = totalItemsAmount.add(
+                    item.product.getPrice().multiply(BigDecimal.valueOf(item.quantity))
+            );
+        }
+
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        String couponCode = request.getCouponCode() != null ? request.getCouponCode().trim().toUpperCase(Locale.ROOT) : "";
+        if (!couponCode.isEmpty()) {
+            Coupon coupon = couponRepository.findByCode(couponCode)
+                    .orElseThrow(() -> new InvalidCouponException(InvalidCouponException.Reason.NOT_FOUND,
+                            "Mã giảm giá " + couponCode + " không tồn tại"));
+            couponService.validateForCheckout(coupon, userId, totalItemsAmount, LocalDateTime.now());
+            discountAmount = couponService.calculateDiscount(coupon, totalItemsAmount);
+        }
+        return totalItemsAmount.subtract(discountAmount);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CheckoutResponse completeVnpayCheckout(Long userId, CheckoutRequest request, String vnpTransactionNo) {
+        request.setPaymentMethod(PaymentMethod.VNPAY.name());
+        return executeCheckout(userId, request, PaymentMethod.VNPAY, vnpTransactionNo);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public CheckoutResponse checkout(Long userId, CheckoutRequest request) {
+        PaymentMethod paymentMethod = parsePaymentMethod(request.getPaymentMethod());
+        if (paymentMethod == PaymentMethod.VNPAY) {
+            throw new IllegalArgumentException("Thanh toán VNPay vui lòng thực hiện qua cổng /api/payments/vnpay/create");
+        }
+        return executeCheckout(userId, request, paymentMethod, null);
+    }
+
+    private CheckoutResponse executeCheckout(Long userId, CheckoutRequest request, PaymentMethod paymentMethod, String vnpTransactionNo) {
         // 1. Kiểm tra Idempotency Key (chống retry trùng đơn hàng)
         String idempotencyKey = request.getIdempotencyKey();
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
@@ -114,9 +175,6 @@ public class CheckoutServiceImpl implements CheckoutService {
             throw new AccountLockedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
         }
 
-        // 3. Phương thức thanh toán (UC07: hỗ trợ COD và ONLINE_MOCK)
-        PaymentMethod paymentMethod = parsePaymentMethod(request.getPaymentMethod());
-
         // 4. Kiểm tra Chi nhánh (phải tồn tại và ACTIVE)
         if (request.getBranchId() == null) {
             throw new IllegalArgumentException("Vui lòng chọn chi nhánh xử lý đơn hàng");
@@ -129,65 +187,8 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
 
         // 5. Thu thập danh sách sản phẩm và số lượng cần đặt (từ CART hoặc BUY_NOW)
-        List<ItemToOrder> itemsToOrder = new ArrayList<>();
         List<CartItem> cartItemsToRemove = new ArrayList<>();
-
-        String source = request.getSource();
-        if ("CART".equalsIgnoreCase(source)) {
-            List<Long> selectedIds = request.getSelectedCartItemIds();
-            if (selectedIds == null || selectedIds.isEmpty()) {
-                throw new IllegalArgumentException("Vui lòng chọn ít nhất một sản phẩm từ giỏ hàng để đặt hàng");
-            }
-
-            Cart cart = cartRepository.findByUserId(userId)
-                    .orElseThrow(() -> new IllegalArgumentException("Giỏ hàng của bạn đang trống"));
-
-            List<CartItem> allCartItems = cartItemRepository.findByCartIdOrderByIdAsc(cart.getId());
-            Set<Long> selectedSet = new HashSet<>(selectedIds);
-
-            for (CartItem ci : allCartItems) {
-                if (selectedSet.contains(ci.getId())) {
-                    Product product = ci.getProduct();
-                    if (product == null || product.getStatus() != ActiveStatus.ACTIVE) {
-                        throw new IllegalArgumentException("Sản phẩm trong giỏ hàng không tồn tại hoặc đã ngừng kinh doanh");
-                    }
-                    itemsToOrder.add(new ItemToOrder(product, ci.getQuantity()));
-                    cartItemsToRemove.add(ci);
-                    selectedSet.remove(ci.getId());
-                }
-            }
-
-            // Nếu còn ID nào trong selectedIds không thuộc cart của user này
-            if (!selectedSet.isEmpty()) {
-                throw new CartItemNotFoundException("Một số mục giỏ hàng không tồn tại hoặc không thuộc quyền sở hữu của bạn");
-            }
-
-        } else if ("BUY_NOW".equalsIgnoreCase(source)) {
-            Long productId = request.getProductId();
-            Integer quantity = request.getQuantity();
-
-            if (productId == null) {
-                throw new IllegalArgumentException("Sản phẩm mua ngay không hợp lệ (thiếu productId)");
-            }
-            if (quantity == null || quantity < 1) {
-                throw new IllegalArgumentException("Số lượng mua phải lớn hơn hoặc bằng 1");
-            }
-
-            Product product = productRepository.findById(productId)
-                    .orElseThrow(() -> new ProductNotFoundException("Sản phẩm không tồn tại hoặc đã ngừng kinh doanh"));
-
-            if (product.getStatus() != ActiveStatus.ACTIVE) {
-                throw new IllegalArgumentException("Sản phẩm '" + product.getName() + "' hiện đã ngừng kinh doanh");
-            }
-
-            itemsToOrder.add(new ItemToOrder(product, quantity));
-        } else {
-            throw new IllegalArgumentException("Nguồn đặt hàng không hợp lệ (chỉ chấp nhận 'CART' hoặc 'BUY_NOW')");
-        }
-
-        if (itemsToOrder.isEmpty()) {
-            throw new IllegalArgumentException("Không có sản phẩm nào được chọn để đặt hàng");
-        }
+        List<ItemToOrder> itemsToOrder = collectItemsToOrder(userId, request, cartItemsToRemove);
 
         // 6. Sắp xếp các sản phẩm theo ID để tránh Deadlock khi khóa dòng tồn kho đồng thời
         itemsToOrder.sort(Comparator.comparing(item -> item.product.getId()));
@@ -252,6 +253,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         // 8c. Giả lập thanh toán ONLINE_MOCK (ADR-025): thực hiện sau khi kiểm tra tồn kho và coupon.
         // Nếu thất bại → ném ngoại lệ để rollback toàn bộ transaction (không tạo đơn/payment/coupon usage, không trừ kho, không xóa giỏ).
         boolean isOnlineMock = paymentMethod == PaymentMethod.ONLINE_MOCK;
+        boolean isVnpay = paymentMethod == PaymentMethod.VNPAY;
         if (isOnlineMock && Boolean.FALSE.equals(request.getMockPaymentSuccess())) {
             throw new MockPaymentFailedException(
                     "Thanh toán trực tuyến (giả lập) thất bại. Đơn hàng chưa được tạo, vui lòng thử lại hoặc chọn phương thức khác."
@@ -259,7 +261,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        PaymentStatus initialPaymentStatus = isOnlineMock ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+        PaymentStatus initialPaymentStatus = (isOnlineMock || isVnpay) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
 
         // 9. Tạo Order (trạng thái PENDING)
         String orderCode = generateOrderCode();
@@ -316,20 +318,28 @@ public class CheckoutServiceImpl implements CheckoutService {
             ));
         }
 
-        // 11. Tạo Payment (COD → UNPAID; ONLINE_MOCK thành công → PAID + paidAt)
+        // 11. Tạo Payment (COD → UNPAID; ONLINE_MOCK / VNPAY thành công → PAID + paidAt)
         Payment payment = new Payment();
         payment.setOrder(savedOrder);
         payment.setPaymentMethod(paymentMethod);
         payment.setAmount(finalAmount);
         payment.setStatus(initialPaymentStatus);
-        payment.setTransactionCode((isOnlineMock ? "MOCK-" : "COD-") + orderCode);
-        if (isOnlineMock) {
+        String txCode;
+        if (isVnpay) {
+            txCode = (vnpTransactionNo != null && !vnpTransactionNo.isBlank())
+                    ? "VNP-" + vnpTransactionNo.trim()
+                    : "VNP-" + orderCode;
+        } else {
+            txCode = (isOnlineMock ? "MOCK-" : "COD-") + orderCode;
+        }
+        payment.setTransactionCode(txCode);
+        if (isOnlineMock || isVnpay) {
             payment.setPaidAt(now);
         }
         paymentRepository.save(payment);
 
         // 12. Dọn dẹp giỏ hàng nếu nguồn là CART
-        if ("CART".equalsIgnoreCase(source) && !cartItemsToRemove.isEmpty()) {
+        if ("CART".equalsIgnoreCase(request.getSource()) && !cartItemsToRemove.isEmpty()) {
             cartItemRepository.deleteAll(cartItemsToRemove);
         }
 
@@ -360,6 +370,56 @@ public class CheckoutServiceImpl implements CheckoutService {
         return response;
     }
 
+    private List<ItemToOrder> collectItemsToOrder(Long userId, CheckoutRequest request, List<CartItem> cartItemsToRemove) {
+        List<ItemToOrder> itemsToOrder = new ArrayList<>();
+        String source = request.getSource();
+        if ("CART".equalsIgnoreCase(source)) {
+            List<Long> selectedIds = request.getSelectedCartItemIds();
+            if (selectedIds == null || selectedIds.isEmpty()) {
+                throw new IllegalArgumentException("Vui lòng chọn ít nhất một sản phẩm từ giỏ hàng để đặt hàng");
+            }
+            Cart cart = cartRepository.findByUserId(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("Giỏ hàng của bạn đang trống"));
+            List<CartItem> allCartItems = cartItemRepository.findByCartIdOrderByIdAsc(cart.getId());
+            Set<Long> selectedSet = new HashSet<>(selectedIds);
+            for (CartItem ci : allCartItems) {
+                if (selectedSet.contains(ci.getId())) {
+                    Product product = ci.getProduct();
+                    if (product == null || product.getStatus() != ActiveStatus.ACTIVE) {
+                        throw new IllegalArgumentException("Sản phẩm trong giỏ hàng không tồn tại hoặc đã ngừng kinh doanh");
+                    }
+                    itemsToOrder.add(new ItemToOrder(product, ci.getQuantity()));
+                    cartItemsToRemove.add(ci);
+                    selectedSet.remove(ci.getId());
+                }
+            }
+            if (!selectedSet.isEmpty()) {
+                throw new CartItemNotFoundException("Một số mục giỏ hàng không tồn tại hoặc không thuộc quyền sở hữu của bạn");
+            }
+        } else if ("BUY_NOW".equalsIgnoreCase(source)) {
+            Long productId = request.getProductId();
+            Integer quantity = request.getQuantity();
+            if (productId == null) {
+                throw new IllegalArgumentException("Sản phẩm mua ngay không hợp lệ (thiếu productId)");
+            }
+            if (quantity == null || quantity < 1) {
+                throw new IllegalArgumentException("Số lượng mua phải lớn hơn hoặc bằng 1");
+            }
+            Product product = productRepository.findById(productId)
+                    .orElseThrow(() -> new ProductNotFoundException("Sản phẩm không tồn tại hoặc đã ngừng kinh doanh"));
+            if (product.getStatus() != ActiveStatus.ACTIVE) {
+                throw new IllegalArgumentException("Sản phẩm '" + product.getName() + "' hiện đã ngừng kinh doanh");
+            }
+            itemsToOrder.add(new ItemToOrder(product, quantity));
+        } else {
+            throw new IllegalArgumentException("Nguồn đặt hàng không hợp lệ (chỉ chấp nhận 'CART' hoặc 'BUY_NOW')");
+        }
+        if (itemsToOrder.isEmpty()) {
+            throw new IllegalArgumentException("Không có sản phẩm nào được chọn để đặt hàng");
+        }
+        return itemsToOrder;
+    }
+
     private PaymentMethod parsePaymentMethod(String methodStr) {
         if (methodStr == null || methodStr.isBlank()) {
             throw new IllegalArgumentException("Phương thức thanh toán không được để trống");
@@ -371,7 +431,10 @@ public class CheckoutServiceImpl implements CheckoutService {
         if ("ONLINE_MOCK".equals(normalized)) {
             return PaymentMethod.ONLINE_MOCK;
         }
-        throw new IllegalArgumentException("Phương thức thanh toán không hợp lệ (chỉ chấp nhận 'COD' hoặc 'ONLINE_MOCK')");
+        if ("VNPAY".equals(normalized)) {
+            return PaymentMethod.VNPAY;
+        }
+        throw new IllegalArgumentException("Phương thức thanh toán không hợp lệ (chỉ chấp nhận 'COD', 'ONLINE_MOCK' hoặc 'VNPAY')");
     }
 
     private String generateOrderCode() {

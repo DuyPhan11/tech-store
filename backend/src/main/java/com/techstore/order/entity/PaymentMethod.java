@@ -2,5 +2,6 @@ package com.techstore.order.entity;
 
 public enum PaymentMethod {
     COD,
-    ONLINE_MOCK
+    ONLINE_MOCK,
+    VNPAY
 }

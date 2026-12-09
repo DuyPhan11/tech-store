@@ -29,7 +29,7 @@ export interface CheckoutRequest {
   productId?: number
   quantity?: number
   branchId: number
-  paymentMethod: 'COD' | 'ONLINE_MOCK'
+  paymentMethod: 'COD' | 'ONLINE_MOCK' | 'VNPAY'
   mockPaymentSuccess?: boolean
   couponCode?: string | null
   recipientName: string
@@ -53,6 +53,12 @@ export interface CouponPreviewResponse {
   subtotal: number
   discountAmount: number
   finalAmount: number
+}
+
+export interface VnpayCreateResponse {
+  paymentUrl: string
+  txnRef: string
+  amountVnd: number
 }
 
 /** errors.reason khi mã không áp dụng được (400). */

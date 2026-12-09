@@ -509,3 +509,17 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
   - Rủi ro hiệu năng: `orders.created_at` chưa có index; đề xuất index `(status, created_at)` ở issue sau (Issue này không cho migration).
 - Consequences: cập nhật `API_CONTRACT.md`, `SCREEN_MAP.md`, `TASK_BOARD.md`; sequence UC17 giữ nguyên.
 - Who approved / PR URL: _(chờ duyệt)_
+
+### ADR-031 — Tích hợp cổng thanh toán VNPay Sandbox (`VNPAY`)
+
+- Date: 09/12/2026 — Trạng thái: **Approved (User direction)**
+- Context: Người dùng muốn tích hợp VNPay Sandbox (`https://sandbox.vnpayment.vn/paymentv2/vpcpay.html`) hỗ trợ VND trực tiếp, ẩn `ONLINE_MOCK` trên giao diện Checkout nhưng giữ nguyên `ONLINE_MOCK` ở backend/DB để bảo toàn 100% dữ liệu đơn hàng cũ và các test tự động hiện có.
+- Decision:
+  1. Thêm `VNPAY` vào `PaymentMethod` (`COD | ONLINE_MOCK | VNPAY`) và mở rộng `ck_orders_method`, `ck_payments_method` thành `('COD','ONLINE_MOCK','VNPAY')`.
+  2. Luồng 2 bước không giữ kho ảo:
+     - `POST /api/payments/vnpay/create` (`ROLE_CUSTOMER`): kiểm tra user, chi nhánh, sản phẩm, tồn kho, coupon (chỉ kiểm tra, **chưa trừ kho / chưa tạo đơn / chưa dùng coupon**), lưu phiên chờ thanh toán theo `vnp_TxnRef` và ký URL VNPay bằng `HMAC-SHA512` (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL` đọc từ biến môi trường, không hardcode secret).
+     - `POST /api/payments/vnpay/confirm` (`ROLE_CUSTOMER`): xác thực `vnp_SecureHash` (`HMAC-SHA512`), `vnp_TxnRef` thuộc đúng user đang đăng nhập, `vnp_Amount == finalAmount * 100`, `vnp_ResponseCode == "00"` và `vnp_TransactionStatus == "00"`. Thành công mới khóa/trừ tồn kho nguyên tử, tạo `Order` (`PENDING`, `VNPAY`, `PAID`), `Payment` (`VNPAY`, `PAID`, `transactionCode = vnp_TransactionNo`), ghi `CouponUsage` và xóa mục giỏ hàng đã chọn (`CART`). Thất bại/hủy → trả lỗi rõ ràng, không tạo đơn, không trừ kho, giữ nguyên giỏ hàng.
+  3. Idempotency: nếu `vnp_TxnRef` đã xác nhận thành công trước đó thì trả về lại `CheckoutResponse` đã tạo, không trừ kho lần 2.
+  4. Hủy đơn `VNPAY` đã `PAID` (Customer/Admin): chuyển trạng thái thanh toán sang `REFUNDED` + cập nhật `refundedAt` tương tự `ONLINE_MOCK`.
+  5. Giao diện `CheckoutPage` chỉ hiển thị `COD` và `VNPAY` (ẩn `ONLINE_MOCK`).
+- Consequences: Cập nhật `BUSINESS_RULES.md`, `API_CONTRACT.md`, `01_schema_21_tables_mysql8.sql`, migration `03_add_vnpay_payment_method.sql`.
