@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { LayoutIcon } from './LayoutIcon'
 import { MinicartFlyout } from './MinicartFlyout'
 import { MegaMenuFlyout } from './MegaMenuFlyout'
+import { ChatWidget } from '../../features/chat/ChatWidget'
 import { useAuth } from '../../features/auth/AuthContext'
 import { cartApi } from '../../lib/api/cartApi'
 import { catalogApi } from '../../lib/api/catalogApi'
@@ -460,6 +461,7 @@ export function CustomerLayout({ children }: PropsWithChildren) {
           </div>
         </div>
       </footer>
+      <ChatWidget />
     </div>
   )
 }
