@@ -23,6 +23,7 @@
 | UC19 | Quản lý chi nhánh | admin/branches | Admin |
 | UC20 | Kiểm duyệt đánh giá | admin/reviews | Admin |
 | UC21 | Quản lý danh sách sản phẩm yêu thích | catalog, account/wishlist | Customer |
+| UC22 | Chatbox tư vấn cửa hàng & gợi ý sản phẩm | customer layout (chatbox) | Guest, Customer |
 
 ### UC04 — tiêu chí đã duyệt cho bản frontend dùng dữ liệu mẫu
 

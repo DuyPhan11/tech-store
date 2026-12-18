@@ -79,6 +79,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/brands", "/api/brands/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/chat").permitAll()
                 // Admin specific endpoints (quản lý chi nhánh, người dùng, danh mục & thương hiệu UC12, kiểm duyệt đánh giá UC20 theo UC Matrix)
                 .requestMatchers("/api/admin/branches/**", "/api/admin/users/**",
                         "/api/admin/categories", "/api/admin/categories/**",

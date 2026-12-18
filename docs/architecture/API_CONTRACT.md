@@ -716,3 +716,36 @@
 
 - **DELETE `/api/wishlist/{productId}` (Quyền: `ROLE_CUSTOMER`)**
   - Xóa sản phẩm khỏi danh sách yêu thích của người dùng hiện tại, trả `204 No Content`.
+
+### Chatbox DTO (UC22 - Đã triển khai)
+
+- **POST `/api/chat` (Công khai — Guest & Customer)**
+  - Request:
+    ```json
+    {
+      "message": "Mình cần laptop văn phòng dưới 22 triệu",
+      "history": [
+        { "role": "user", "text": "Xin chào" },
+        { "role": "model", "text": "Chào bạn! Mình có thể hỗ trợ gì về sản phẩm tại Tech Store?" }
+      ]
+    }
+    ```
+    - Ràng buộc: `message` bắt buộc, tối đa 400 ký tự; `history` chỉ dùng tối đa 6 tin nhắn gần nhất. Rate limit: tối đa 20 lượt/phút theo IP (`429 Too Many Requests` nếu vượt quá).
+  - Response `200 OK`:
+    ```json
+    {
+      "reply": "Dưới 22 triệu, Tech Store hiện có mẫu Laptop Asus Vivobook Go 14...",
+      "suggestedProducts": [
+        {
+          "productId": 11,
+          "name": "Laptop Asus Vivobook Go 14",
+          "slug": "laptop-asus-vivobook-go-14",
+          "brandName": "ASUS",
+          "priceVnd": 20990000.00,
+          "imageUrl": "https://...",
+          "inStock": true
+        }
+      ],
+      "usedAi": true
+    }
+    ```

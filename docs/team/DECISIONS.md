@@ -550,3 +550,16 @@ Không cập nhật chỉ trong chat cá nhân: quyết định cuối phải xu
      - `DELETE /api/wishlist/{productId}`: xóa sản phẩm khỏi yêu thích (`204 No Content`).
   3. Giao diện: bấm tim trên `ProductCard`, `HomePage`, `ProductDetailPage` sẽ gọi API toggle yêu thích (nếu chưa đăng nhập chuyển về `/login?redirect=...`); tab `Danh sách yêu thích` ở `UserAccountPage` và widget sidebar ở `UserAccountPage` / `ProductListPage` hiển thị dữ liệu thật từ `/api/wishlist`.
 - Consequences: Cập nhật `UC_MATRIX.md`, `BUSINESS_RULES.md`, `API_CONTRACT.md`, `01_schema_21_tables_mysql8.sql`, migration `05_add_wishlists.sql`, `ERD_ALL_21_TABLES.puml`, `class-diagram-readonly-reference.puml`, `UC21-wishlist.puml`, `DIAGRAM_INDEX.md`.
+
+### ADR-034 — Tích hợp Chatbox trợ lý cửa hàng (`UC22 - RAG + Gemini API`)
+
+- Date: 14/12/2026 — Trạng thái: **Approved (User direction)**
+- Context: Khách hàng cần chatbox ngay trên giao diện mua sắm để hỏi thông tin cửa hàng (giờ mở cửa, showroom, giao hàng, thanh toán, hủy đơn, khuyến mãi) và nhận gợi ý sản phẩm phù hợp theo nhu cầu/tầm giá mà không bịa sản phẩm sai giá và không trả lời ngoài phạm vi cửa hàng.
+- Decision:
+  1. Áp dụng mô hình **RAG gọn (Retrieval-Augmented Generation)** ở backend (`POST /api/chat`, public):
+     - **Retrieval**: trích xuất từ khóa, danh mục và khoảng giá từ câu hỏi để truy vấn MySQL lấy tối đa **Top 8 sản phẩm `ACTIVE`** phù hợp nhất, kèm danh sách chi nhánh `ACTIVE` và mã giảm giá đang hoạt động (không đọc toàn bộ DB).
+     - **Grounded Generation**: gọi Gemini API (`GEMINI_API_KEY` từ biến môi trường, `maxOutputTokens` giới hạn, chỉ giữ tối đa 6 tin nhắn gần nhất trong `history`, tin nhắn tối đa 400 ký tự, rate limit theo IP). System Prompt khóa chặt phạm vi chỉ nói về Tech Store và sản phẩm được truy xuất.
+     - **Fallback**: nếu chưa cấu hình `GEMINI_API_KEY` hoặc API lỗi/quá tải, tự động chuyển sang trả lời rule-based từ chính dữ liệu thật đã truy xuất.
+  2. **Lưu lịch sử theo phiên trình duyệt (`sessionStorage`)**: không thêm bảng DB mới, giúp cả khách vãng lai lẫn khách đăng nhập sử dụng mượt mà khi chuyển trang mà không làm phình MySQL.
+  3. **Giao diện**: widget chatbox nổi ở góc dưới phải trong `CustomerLayout`, đồng bộ màu `#0156FF` / `#F5F7FF` và hiển thị thẻ gợi ý sản phẩm click được.
+- Consequences: Cập nhật `UC_MATRIX.md`, `BUSINESS_RULES.md`, `API_CONTRACT.md`, `SCREEN_MAP.md`, `DIAGRAM_INDEX.md`, `UC22-chatbox.puml`, `.env.example`.

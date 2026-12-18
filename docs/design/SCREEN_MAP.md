@@ -64,6 +64,7 @@ Layout Admin kế thừa toàn bộ hệ thống Component (Bảng dữ liệu, 
 | `/admin/branches` | Quản lý chi nhánh | UC19 | Admin | Bảng chi nhánh (kèm cột Quản lý chi nhánh — ADR-029), modal thêm/sửa, đặt/gỡ quản lý, cập nhật trạng thái ACTIVE/INACTIVE (ADR-020) | `GET/POST /api/admin/branches`, `PUT /api/admin/branches/{id}`, `PATCH /api/admin/branches/{id}/status` |
 | `/admin/reviews` | Kiểm duyệt đánh giá khách hàng | UC20 | Admin | Bảng đánh giá, xem nội dung, ẩn vi phạm (HIDDEN_BY_ADMIN) | `GET /api/admin/reviews`, `PATCH /api/admin/reviews/{id}/hide` (ADR-027) |
 | `/account?tab=wishlist` | Danh sách sản phẩm yêu thích | UC21 | Customer | Nút tim trên thẻ/trang chủ/chi tiết sản phẩm, tab Yêu thích có phân trang, Thêm vào giỏ & Xóa | `GET /api/wishlist`, `GET /api/wishlist/ids`, `POST/DELETE /api/wishlist/{productId}` (ADR-033) |
+| Widget nổi (CustomerLayout) | Chatbox tư vấn & gợi ý sản phẩm | UC22 | Guest, Customer | Nút chat nổi góc dưới phải, hộp thoại lưu theo `sessionStorage`, gợi ý nhanh & thẻ sản phẩm click được | `POST /api/chat` (ADR-034) |
 
 ---
 

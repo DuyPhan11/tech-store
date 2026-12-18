@@ -34,3 +34,4 @@
 | UC19 | `UC19-admin-branches.puml` | `admin-simple/17-admin-branches.puml` ("updated") |
 | UC20 | `UC20-admin-review-moderation.puml` | `admin-simple/20-admin-review-moderation.puml` ("updated") |
 | UC21 | `UC21-wishlist.puml` | Bổ sung theo ADR-033 (Sản phẩm yêu thích) |
+| UC22 | `UC22-chatbox.puml` | Bổ sung theo ADR-034 (Chatbox RAG + Gemini API) |

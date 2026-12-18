@@ -1,0 +1,34 @@
+@startuml
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+title sd Chatbox tư vấn cửa hàng & gợi ý sản phẩm
+actor "Khách hàng / Guest" as U
+boundary "ChatWidget\n(sessionStorage)" as UI
+control "ChatController" as C
+control "ChatService" as S
+entity "Product / Inventory" as P
+entity "Branch / Coupon" as BC
+boundary "Gemini API" as LLM
+
+U -> UI: Nhập câu hỏi về sản phẩm / cửa hàng
+UI -> C: POST /api/chat (message, history<=6)
+C -> S: reply(message, history, clientIp)
+S -> S: Kiểm tra rate limit & độ dài <= 400 ký tự
+S -> P: Tìm Top 8 sản phẩm ACTIVE phù hợp (keyword, danh mục, giá)
+S -> BC: Lấy chi nhánh ACTIVE & coupon đang hiệu lực
+alt Có GEMINI_API_KEY
+    S -> LLM: generateContent(SystemPrompt + RAG Context + history + message)
+    alt Gemini API thành công
+        LLM --> S: reply (ngắn gọn, đúng phạm vi Tech Store)
+    else Lỗi mạng / quá tải
+        S -> S: Tạo câu trả lời fallback từ dữ liệu DB
+    end
+else Chưa cấu hình GEMINI_API_KEY
+    S -> S: Tạo câu trả lời rule-based từ dữ liệu DB
+end
+S --> UI: 200 OK (reply, suggestedProducts, usedAi)
+UI -> UI: Lưu vào sessionStorage & hiển thị thẻ sản phẩm
+UI --> U: Hiển thị câu trả lời + sản phẩm gợi ý
+@enduml

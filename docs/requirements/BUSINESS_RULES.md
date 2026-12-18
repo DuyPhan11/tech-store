@@ -55,3 +55,9 @@
 - Mỗi người dùng tối đa 1 bản ghi yêu thích cho mỗi sản phẩm (`UNIQUE(user_id, product_id)`). Thêm lại sản phẩm đã yêu thích mang tính idempotent.
 - Chỉ cho phép thêm sản phẩm đang `ACTIVE`; sản phẩm không tồn tại hoặc `INACTIVE` trả `404 Not Found`.
 - Xóa khỏi yêu thích chỉ xóa bản ghi thuộc chính người dùng đang đăng nhập.
+
+## 9. Chatbox tư vấn cửa hàng & gợi ý sản phẩm (UC22)
+- Hoạt động công khai (`Guest` và `Customer`) ở giao diện mua sắm; lịch sử hội thoại lưu tạm trong `sessionStorage` của trình duyệt, không lưu vào MySQL.
+- Chỉ trả lời các câu hỏi liên quan đến Tech Store (sản phẩm, giá bán, tồn kho, chi nhánh, khuyến mãi, giờ mở cửa, giao hàng, thanh toán COD/VNPay/MoMo, hủy đơn); từ chối lịch sự mọi chủ đề ngoài lề.
+- Backend áp dụng RAG truy xuất tối đa 8 sản phẩm `ACTIVE` phù hợp nhất từ MySQL để làm ngữ cảnh (không gửi toàn bộ database lên LLM), giới hạn độ dài câu hỏi `<= 400` ký tự, giữ tối đa 6 tin nhắn gần nhất, giới hạn `maxOutputTokens` và rate limit theo IP.
+- Khi chưa cấu hình `GEMINI_API_KEY` hoặc gọi LLM thất bại, backend trả lời fallback theo dữ liệu thật trong DB để không gián đoạn trải nghiệm.

@@ -25,6 +25,7 @@
 | UC19 | Quản lý chi nhánh | [`UC19-admin-branches.puml`](sequence/UC19-admin-branches.puml) |
 | UC20 | Kiểm duyệt đánh giá | [`UC20-admin-review-moderation.puml`](sequence/UC20-admin-review-moderation.puml) |
 | UC21 | Sản phẩm yêu thích | [`UC21-wishlist.puml`](sequence/UC21-wishlist.puml) |
+| UC22 | Chatbox tư vấn cửa hàng | [`UC22-chatbox.puml`](sequence/UC22-chatbox.puml) |
 
 ## Sơ đồ theo mục đích
 
