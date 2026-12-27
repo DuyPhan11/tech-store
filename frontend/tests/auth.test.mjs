@@ -14,6 +14,7 @@ let loginPageModule
 let layoutModule
 let registerPageModule
 let forgotPageModule
+let confirmDialogModule
 
 before(async () => {
   server = await createServer({
@@ -21,7 +22,7 @@ before(async () => {
     appType: 'custom',
   })
 
-  const [apiMod, storageMod, contextMod, guardMod, loginMod, custLayoutMod, regMod, forgotMod] = await Promise.all([
+  const [apiMod, storageMod, contextMod, guardMod, loginMod, custLayoutMod, regMod, forgotMod, confirmMod] = await Promise.all([
     server.ssrLoadModule('/src/lib/api/authApi.ts'),
     server.ssrLoadModule('/src/features/auth/authStorage.ts'),
     server.ssrLoadModule('/src/features/auth/AuthContext.tsx'),
@@ -30,6 +31,7 @@ before(async () => {
     server.ssrLoadModule('/src/components/layout/CustomerLayout.tsx'),
     server.ssrLoadModule('/src/features/auth/RegisterPage.tsx'),
     server.ssrLoadModule('/src/features/auth/ForgotPasswordPage.tsx'),
+    server.ssrLoadModule('/src/components/ui/ConfirmDialog.tsx'),
   ])
 
   authApiModule = apiMod
@@ -40,6 +42,7 @@ before(async () => {
   layoutModule = custLayoutMod
   registerPageModule = regMod
   forgotPageModule = forgotMod
+  confirmDialogModule = confirmMod
 })
 
 after(async () => server?.close())
@@ -225,6 +228,7 @@ test('LoginPage renders title, email/phone input, password input, and demo accou
   assert.match(html, /type="text"[^>]*name="identifier"/)
   assert.match(html, /Mật khẩu/)
   assert.match(html, /type="password"[^>]*name="password"/)
+  assert.match(html, /aria-label="Hiện mật khẩu"/)
   assert.match(html, /Tài khoản Demo thử nghiệm/)
   assert.match(html, /Khách hàng/)
   assert.match(html, /Nhân viên/)
@@ -596,4 +600,35 @@ test('ForgotPasswordPage renders email input and submit button in initial step',
   assert.match(html, /id="forgot-email"/)
   assert.match(html, /Gửi mã xác thực OTP/)
   assert.match(html, /Hủy bỏ và quay lại/)
+})
+
+test('ConfirmDialog renders accessible confirmation modal only when open', () => {
+  const { ConfirmDialog } = confirmDialogModule
+  const closedHtml = renderToStaticMarkup(
+    createElement(ConfirmDialog, {
+      open: false,
+      title: 'Xác nhận ẩn đánh giá',
+      message: 'Bạn có chắc chắn?',
+      onConfirm: () => {},
+      onCancel: () => {},
+    }),
+  )
+  assert.equal(closedHtml, '')
+
+  const openHtml = renderToStaticMarkup(
+    createElement(ConfirmDialog, {
+      open: true,
+      title: 'Xác nhận xóa',
+      message: 'Bạn có chắc chắn muốn xóa sản phẩm này?',
+      confirmLabel: 'Xóa',
+      tone: 'danger',
+      onConfirm: () => {},
+      onCancel: () => {},
+    }),
+  )
+  assert.match(openHtml, /role="dialog"/)
+  assert.match(openHtml, /Xác nhận xóa/)
+  assert.match(openHtml, /Bạn có chắc chắn muốn xóa sản phẩm này\?/)
+  assert.match(openHtml, />Xóa</)
+  assert.match(openHtml, />Hủy</)
 })

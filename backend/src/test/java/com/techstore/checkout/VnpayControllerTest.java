@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.techstore.auth.dto.LoginRequest;
 import com.techstore.checkout.dto.CheckoutRequest;
 import com.techstore.checkout.vnpay.VnpayUtil;
+import com.techstore.coupon.CouponTestSupport;
+import com.techstore.coupon.entity.DiscountType;
 import com.techstore.order.OrderTestFixtures;
 import com.techstore.order.OrderTestFixtures.Scenario;
 import com.techstore.order.entity.Order;
@@ -48,6 +50,7 @@ class VnpayControllerTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private OrderTestFixtures fixtures;
     @Autowired private CheckoutCouponSupport support;
+    @Autowired private CouponTestSupport couponSupport;
     @Autowired private OrderRepository orderRepository;
     @Autowired private InventoryRepository inventoryRepository;
 
@@ -179,6 +182,44 @@ class VnpayControllerTest {
                 .andExpect(status().isBadRequest());
 
         assertEquals(10, inventoryRepository.findByProductIdAndBranchId(scenario.product().getId(), scenario.branch().getId()).orElseThrow().getQuantity());
+    }
+
+    @Test
+    @DisplayName("VNPay: create và confirm có áp dụng mã giảm giá tính đúng finalAmount và tạo đơn hợp lệ")
+    void createAndConfirmVnpayWithCouponAppliesDiscountCleanly() throws Exception {
+        String code = CouponTestSupport.uniqueCode("VNP");
+        couponSupport.activeCoupon(code, DiscountType.FIXED_AMOUNT, "200000", "500000", null);
+
+        CheckoutRequest req = new CheckoutRequest();
+        req.setSource("BUY_NOW");
+        req.setProductId(scenario.product().getId());
+        req.setQuantity(2);
+        req.setBranchId(scenario.branch().getId());
+        req.setPaymentMethod("VNPAY");
+        req.setCouponCode(code);
+        req.setRecipientName("Nguyen Van A");
+        req.setRecipientPhone("0901234567");
+        req.setShippingAddress("123 Le Loi, Q1");
+
+        MvcResult createResult = mockMvc.perform(post("/api/payments/vnpay/create")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amountVnd").value(1800000))
+                .andReturn();
+
+        JsonNode createNode = objectMapper.readTree(createResult.getResponse().getContentAsString());
+        String txnRef = createNode.get("txnRef").asText();
+        Map<String, String> vnpParams = buildSignedReturnParams(txnRef, 1800000, "00", "00", "14550099");
+
+        mockMvc.perform(post("/api/payments/vnpay/confirm")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(vnpParams)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.discountAmount").value(200000))
+                .andExpect(jsonPath("$.finalAmount").value(1800000));
     }
 
     private Map<String, String> buildSignedReturnParams(String txnRef, long amountVnd, String responseCode, String txStatus, String txNo) {

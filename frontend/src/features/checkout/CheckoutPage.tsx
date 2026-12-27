@@ -5,6 +5,9 @@ import { cartApi } from '../../lib/api/cartApi'
 import { catalogApi } from '../../lib/api/catalogApi'
 import { checkoutApi } from '../../lib/api/checkoutApi'
 import { profileApi } from '../../lib/api/profileApi'
+import { AddressMapPanel } from '../../components/ui/AddressMapPanel'
+import { filterCheckoutCartItems, parseSelectedCartItemIds } from '../cart/cartSelection'
+import { resolveBuyNowItem, type BuyNowStateProduct } from './buyNowLookup'
 import type { AddressItem } from '../account/accountTypes'
 import type { CheckoutRequest, CheckoutResponse } from './checkoutTypes'
 import {
@@ -53,7 +56,9 @@ export function CheckoutPage() {
   // Nguồn đặt hàng: CART hoặc BUY_NOW
   const sourceParam = searchParams.get('source')
   const productIdParam = searchParams.get('productId')
+  const slugParam = searchParams.get('slug')
   const quantityParam = searchParams.get('quantity')
+  const itemsParam = searchParams.get('items')
   const isBuyNow = sourceParam === 'BUY_NOW'
 
   // Items State
@@ -157,48 +162,26 @@ export function CheckoutPage() {
 
       try {
         if (isBuyNow) {
-          // Luồng Mua Ngay (BUY_NOW)
+          // Luồng Mua Ngay (BUY_NOW): ưu tiên state -> slug -> tìm theo productId qua các trang
           const buyNowQty = quantityParam ? Math.max(1, parseInt(quantityParam, 10)) : 1
+          const stateProduct = (location.state as { product?: BuyNowStateProduct } | null)?.product
+          const resolved = await resolveBuyNowItem({
+            stateProduct,
+            slugParam,
+            productIdParam,
+            quantity: buyNowQty,
+            fetchBySlug: slug => catalogApi.getProductBySlug(slug),
+            fetchCatalogPage: query => catalogApi.getProducts(query),
+          })
 
-          // Nếu có thông tin sản phẩm truyền qua state
-          const stateProduct = (location.state as { product?: { id: number | string; name: string; image?: string; priceVnd: number; sku?: string } })?.product
-          if (stateProduct) {
-            if (isMounted) {
-              setItems([{
-                id: String(stateProduct.id),
-                productId: Number(stateProduct.id),
-                name: stateProduct.name,
-                image: stateProduct.image || '',
-                priceVnd: stateProduct.priceVnd,
-                quantity: buyNowQty,
-                sku: stateProduct.sku || '',
-              }])
-            }
-          } else if (productIdParam) {
-            // Lấy danh sách sản phẩm từ catalog để tìm sản phẩm
-            const catalogPage = await catalogApi.getProducts({
-              keyword: '',
-              category: '',
-              brand: '',
-              sort: 'default',
-              page: 1,
-            })
-            const found = catalogPage.products.find(p => String(p.id) === String(productIdParam))
-            if (found && isMounted) {
-              setItems([{
-                id: String(found.id),
-                productId: Number(found.id),
-                name: found.name,
-                image: found.image || '',
-                priceVnd: found.priceVnd,
-                quantity: buyNowQty,
-                sku: found.slug || '',
-              }])
-            } else if (isMounted) {
-              setLoadError('Không tìm thấy thông tin sản phẩm để Mua Ngay.')
-            }
+          if (resolved && isMounted) {
+            setItems([resolved])
           } else if (isMounted) {
-            setLoadError('Thiếu thông tin sản phẩm Mua Ngay.')
+            setLoadError(
+              productIdParam || slugParam
+                ? 'Không tìm thấy thông tin sản phẩm để Mua Ngay.'
+                : 'Thiếu thông tin sản phẩm Mua Ngay.',
+            )
           }
         } else {
           // Luồng Giỏ Hàng (CART)
@@ -208,10 +191,17 @@ export function CheckoutPage() {
           }
           const cartData = await cartApi.getCart()
           if (isMounted) {
-            if (!cartData.items || cartData.items.length === 0) {
+            const stateIds = (location.state as { selectedCartItemIds?: number[] } | null)?.selectedCartItemIds
+            const requestedIds = itemsParam !== null
+              ? parseSelectedCartItemIds(itemsParam)
+              : Array.isArray(stateIds)
+                ? stateIds
+                : null
+            const targetItems = filterCheckoutCartItems(cartData.items ?? [], requestedIds)
+            if (targetItems.length === 0) {
               setItems([])
             } else {
-              setItems(cartData.items.map(item => ({
+              setItems(targetItems.map(item => ({
                 id: String(item.id),
                 cartItemId: item.id,
                 productId: item.productId,
@@ -240,7 +230,7 @@ export function CheckoutPage() {
     return () => {
       isMounted = false
     }
-  }, [isBuyNow, productIdParam, quantityParam, isAuthenticated, location.state])
+  }, [isBuyNow, productIdParam, slugParam, quantityParam, itemsParam, isAuthenticated, location.state])
 
   // Nguồn hàng gửi kèm khi xem trước mã: đúng source / dòng giỏ hoặc sản phẩm Mua ngay
   const couponItems = (): CouponItemsInput | null => {
@@ -358,6 +348,11 @@ export function CheckoutPage() {
       }
 
       const response: CheckoutResponse = await checkoutApi.checkout(payload)
+      if (!isBuyNow) {
+        cartApi.getCart()
+          .then(updated => window.dispatchEvent(new CustomEvent('techstore:cart-updated', { detail: updated })))
+          .catch(() => {})
+      }
 
       navigate('/checkout/success', {
         state: {
@@ -575,41 +570,56 @@ export function CheckoutPage() {
                 />
               </div>
 
-              <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-                <label htmlFor="chk-street">Địa chỉ chi tiết (Số nhà, tên đường, phường/xã) <span className={styles.required}>*</span></label>
-                <input
-                  id="chk-street"
-                  type="text"
-                  required
-                  value={street}
-                  onChange={e => setStreet(e.target.value)}
-                  placeholder="123 Đường Lê Lợi, Phường Bến Nghé"
-                />
-              </div>
+              <div className={`${styles.addressWithMap} ${styles.fullWidth}`}>
+                <div className={styles.addressFieldsCol}>
+                  <div className={styles.fieldGroup}>
+                    <label htmlFor="chk-street">Địa chỉ chi tiết (Số nhà, tên đường, phường/xã) <span className={styles.required}>*</span></label>
+                    <input
+                      id="chk-street"
+                      type="text"
+                      required
+                      value={street}
+                      onChange={e => setStreet(e.target.value)}
+                      placeholder="123 Đường Lê Lợi, Phường Bến Nghé"
+                    />
+                  </div>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="chk-city">Tỉnh / Thành phố <span className={styles.required}>*</span></label>
-                <select id="chk-city" value={city} onChange={e => setCity(e.target.value)}>
-                  <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
-                  <option value="Hà Nội">Hà Nội</option>
-                  <option value="Đà Nẵng">Đà Nẵng</option>
-                  <option value="Cần Thơ">Cần Thơ</option>
-                  <option value="Hải Phòng">Hải Phòng</option>
-                  {!PRESET_CITIES.includes(city) && city !== 'Khác' && (
-                    <option value={city}>{city}</option>
-                  )}
-                  <option value="Khác">Tỉnh thành khác</option>
-                </select>
-              </div>
+                  <div className={styles.fieldGroup}>
+                    <label htmlFor="chk-city">Tỉnh / Thành phố <span className={styles.required}>*</span></label>
+                    <select id="chk-city" value={city} onChange={e => setCity(e.target.value)}>
+                      <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
+                      <option value="Hà Nội">Hà Nội</option>
+                      <option value="Đà Nẵng">Đà Nẵng</option>
+                      <option value="Cần Thơ">Cần Thơ</option>
+                      <option value="Hải Phòng">Hải Phòng</option>
+                      {!PRESET_CITIES.includes(city) && city !== 'Khác' && (
+                        <option value={city}>{city}</option>
+                      )}
+                      <option value="Khác">Tỉnh thành khác</option>
+                    </select>
+                  </div>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="chk-note">Ghi chú giao hàng (Tùy chọn)</label>
-                <input
-                  id="chk-note"
-                  type="text"
-                  value={note}
-                  onChange={e => setNote(e.target.value)}
-                  placeholder="Giao giờ hành chính, gọi trước khi đến..."
+                  <div className={styles.fieldGroup}>
+                    <label htmlFor="chk-note">Ghi chú giao hàng (Tùy chọn)</label>
+                    <input
+                      id="chk-note"
+                      type="text"
+                      value={note}
+                      onChange={e => setNote(e.target.value)}
+                      placeholder="Giao giờ hành chính, gọi trước khi đến..."
+                    />
+                  </div>
+                </div>
+
+                <AddressMapPanel
+                  gpsLabel="Lấy địa chỉ GPS"
+                  height={205}
+                  addressQuery={[street, city].filter(Boolean).join(', ')}
+                  onResolved={detected => {
+                    if (savedAddresses.length > 0) setSelectedAddressId('manual')
+                    if (detected.fullStreet) setStreet(detected.fullStreet)
+                    if (detected.city) setCity(normalizeCityOption(detected.city))
+                  }}
                 />
               </div>
             </div>
@@ -795,14 +805,6 @@ export function CheckoutPage() {
             >
               {isSubmitting ? 'Đang xử lý đơn hàng...' : 'Đặt hàng ngay'}
             </button>
-
-            <p className={styles.securityNotice}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-              Giao dịch được bảo mật tuyệt đối với chứng chỉ SSL 256-bit
-            </p>
           </div>
         </aside>
       </form>

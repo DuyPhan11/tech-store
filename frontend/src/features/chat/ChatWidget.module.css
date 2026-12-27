@@ -92,12 +92,22 @@
   height: 7px;
   border-radius: 50%;
   background: #22c55e;
+  flex-shrink: 0;
+}
+
+.fallbackDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  flex-shrink: 0;
 }
 
 .headerActions {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .iconBtn {
@@ -105,9 +115,11 @@
   border: none;
   color: #e2e8f0;
   border-radius: 6px;
-  padding: 5px 8px;
+  padding: 5px 10px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -162,6 +174,31 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.sourceBadgeAi,
+.sourceBadgeSystem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+}
+
+.sourceBadgeAi {
+  background: #eef4ff;
+  color: #0156ff;
+  border: 1px solid #c7d9ff;
+}
+
+.sourceBadgeSystem {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
 }
 
 .productList {

@@ -15,8 +15,13 @@ echo Database User: %DB_USERNAME%
 if not "%MAIL_USERNAME%"=="" (
   echo Email Sender:  %MAIL_USERNAME%
 )
+if not "%GEMINI_API_KEY%"=="" (
+  echo Gemini AI:     Da nap GEMINI_API_KEY
+) else (
+  echo Gemini AI:     Chua co GEMINI_API_KEY ^(dung che do He thong tu dong^)
+)
 echo [1/2] Starting Backend at http://localhost:8080 (Connecting to MySQL) ...
-start "Tech Store - Backend" /D "%ROOT%backend" cmd /k "set DB_USERNAME=%DB_USERNAME%&& set DB_PASSWORD=%DB_PASSWORD%&& set MAIL_USERNAME=%MAIL_USERNAME%&& set MAIL_PASSWORD=%MAIL_PASSWORD%&& mvnw.cmd spring-boot:run"
+start "Tech Store - Backend" /D "%ROOT%backend" cmd /k "mvnw.cmd spring-boot:run"
 
 echo Dang doi Backend khoi dong (khoang 8 giay)...
 ping -n 9 127.0.0.1 >nul

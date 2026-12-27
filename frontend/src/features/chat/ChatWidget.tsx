@@ -13,7 +13,7 @@ const WELCOME_MESSAGE: ChatUiMessage = {
   text: 'Xin chào! Mình là trợ lý Tech Store. Bạn cần tư vấn sản phẩm (laptop, điện thoại, màn hình, phụ kiện) hoặc hỏi về giao hàng, thanh toán, khuyến mãi?',
 }
 
-const QUICK_PROMPTS = [
+const DEFAULT_QUICK_PROMPTS = [
   'Laptop dưới 25 triệu',
   'Tai nghe hoặc chuột gaming',
   'Chính sách giao hàng',
@@ -55,6 +55,15 @@ export function ChatWidget() {
     }
   }, [isOpen, messages, isSending])
 
+  const lastRatedBotMsg = [...messages]
+    .reverse()
+    .find(m => m.role === 'model' && typeof m.usedAi === 'boolean')
+
+  const activeQuickPrompts =
+    lastRatedBotMsg?.quickReplies && lastRatedBotMsg.quickReplies.length > 0
+      ? lastRatedBotMsg.quickReplies
+      : DEFAULT_QUICK_PROMPTS
+
   const sendQuestion = async (rawText: string) => {
     const text = rawText.trim()
     if (!text || isSending) return
@@ -81,6 +90,8 @@ export function ChatWidget() {
         role: 'model',
         text: res.reply,
         suggestedProducts: res.suggestedProducts,
+        usedAi: res.usedAi,
+        quickReplies: res.quickReplies,
       }
       setMessages(prev => [...prev, botMsg])
     } catch (err: unknown) {
@@ -91,6 +102,7 @@ export function ChatWidget() {
           id: `e-${Date.now()}`,
           role: 'model',
           text: errText,
+          usedAi: false,
         },
       ])
     } finally {
@@ -136,8 +148,18 @@ export function ChatWidget() {
               <div>
                 <h2 className={styles.headerTitle}>Trợ lý Tech Store</h2>
                 <div className={styles.headerStatus}>
-                  <span className={styles.onlineDot} />
-                  <span>Gợi ý sản phẩm &amp; giải đáp cửa hàng</span>
+                  <span
+                    className={
+                      lastRatedBotMsg?.usedAi === false ? styles.fallbackDot : styles.onlineDot
+                    }
+                  />
+                  <span>
+                    {lastRatedBotMsg
+                      ? lastRatedBotMsg.usedAi
+                        ? 'Đang trả lời bởi Gemini AI'
+                        : 'Đang dùng chế độ Hệ thống tự động'
+                      : 'Gợi ý sản phẩm & giải đáp cửa hàng'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -171,6 +193,18 @@ export function ChatWidget() {
               ) : (
                 <div key={msg.id} className={styles.msgRowBot}>
                   <div className={styles.bubbleBot}>{msg.text}</div>
+                  {typeof msg.usedAi === 'boolean' && (
+                    <span
+                      className={msg.usedAi ? styles.sourceBadgeAi : styles.sourceBadgeSystem}
+                      title={
+                        msg.usedAi
+                          ? 'Phản hồi được tạo bởi Google Gemini AI từ dữ liệu Tech Store'
+                          : 'Phản hồi tự động từ quy tắc hệ thống Tech Store (chưa dùng Gemini AI)'
+                      }
+                    >
+                      {msg.usedAi ? '✨ Gemini AI' : '⚙ Hệ thống tự động'}
+                    </span>
+                  )}
                   {msg.suggestedProducts && msg.suggestedProducts.length > 0 && (
                     <div className={styles.productList}>
                       {msg.suggestedProducts.map(prod => (
@@ -213,7 +247,7 @@ export function ChatWidget() {
           </div>
 
           <div className={styles.quickChips}>
-            {QUICK_PROMPTS.map(prompt => (
+            {activeQuickPrompts.map(prompt => (
               <button
                 key={prompt}
                 type="button"

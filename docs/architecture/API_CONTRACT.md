@@ -251,9 +251,10 @@
 ## Admin Inventory DTO (UC18 - ADR-021, Proposed)
 
 - Quyền: `ROLE_STAFF` (ADMIN kế thừa); `ROLE_CUSTOMER` → `403`, không token → `401`.
-- `GET /api/admin/inventories?branchId={id}&q={text}` → dòng tồn (mọi trạng thái sản phẩm/chi nhánh), sắp theo tên sản phẩm rồi `branchId`; `q` khớp tên hoặc SKU, không phân biệt hoa thường:
+- `GET /api/admin/inventories?branchId={id}&categoryId={id}&brandId={id}&q={text}` → dòng tồn (mọi trạng thái sản phẩm/chi nhánh), sắp theo tên sản phẩm rồi `branchId`; `categoryId` khớp cả danh mục con trực tiếp; `q` khớp tên hoặc SKU, không phân biệt hoa thường:
   ```json
   [{ "inventoryId": 3, "productId": 1, "productName": "Laptop Nova 14", "sku": "LAP-NOV-14",
+     "categoryId": 1, "categoryName": "Laptop", "brandId": 1, "brandName": "Nova",
      "branchId": 1, "branchName": "Chi nhánh Quận 1", "branchStatus": "ACTIVE",
      "quantity": 8, "minStockAlert": 5, "updatedAt": "2026-11-22T10:00:00" }]
   ```
@@ -397,7 +398,7 @@
   [{ "id": 1, "name": "Chi nhánh Quận 1", "phone": "02811112222", "address": "123 Lê Lợi, Quận 1, TP.HCM",
      "status": "ACTIVE", "createdAt": "2026-11-22T10:00:00", "updatedAt": "2026-11-22T10:00:00" }]
   ```
-- `POST /api/admin/branches` (`201`, mặc định `ACTIVE`) / `PUT /api/admin/branches/{id}` (`200`, `404` nếu không tồn tại):
+- `POST /api/admin/branches` (`201`, mặc định `ACTIVE`) / `PUT /api/admin/branches/{id}` (`200`, `404` nếu không tồn tại, `409` nếu trùng tên chi nhánh):
   ```json
   { "name": "Chi nhánh Thủ Đức", "phone": "028 3333 4444", "address": "12 Võ Văn Ngân, Thủ Đức, TP.HCM" }
   ```
@@ -746,6 +747,7 @@
           "inStock": true
         }
       ],
-      "usedAi": true
+      "usedAi": true,
+      "quickReplies": ["Laptop cấu hình cao", "Laptop dưới 25 triệu", "Chính sách giao hàng"]
     }
     ```

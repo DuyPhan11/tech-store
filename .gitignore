@@ -32,3 +32,4 @@ Thumbs.db
 # runtime/local data
 uploads/
 *.sql.bak
+database/dumps/

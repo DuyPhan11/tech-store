@@ -119,18 +119,42 @@
   text-transform: capitalize;
 }
 
-.thItem { width: 50%; padding-left: 0 !important; }
+.thCheck {
+  width: 36px;
+  padding-left: 0 !important;
+  padding-right: 8px !important;
+  text-align: center;
+}
+.thItem { width: 47%; padding-left: 0 !important; }
 .thPrice { width: 16%; }
 .thQty { width: 14%; }
-.thSub { width: 14%; }
+.thSub { width: 15%; }
 .thAction { width: 6%; text-align: center; }
 
 .itemRow {
   border-bottom: 1px solid #cacdd8;
+  transition: opacity 0.15s ease;
+}
+
+.itemRowUnchecked {
+  opacity: 0.62;
 }
 
 .itemRow:last-child {
   border-bottom: 1px solid #cacdd8;
+}
+
+.tdCheck {
+  padding: 24px 8px 24px 0;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.cartCheckbox {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ts-color-primary);
+  cursor: pointer;
 }
 
 .tdItem {
@@ -507,65 +531,21 @@
   transition: background 0.15s ease;
 }
 
-.proceedCheckoutBtn:hover {
+.proceedCheckoutBtn:hover:not(:disabled) {
   background: #0048d9;
 }
 
-.paypalBtn {
-  background: #ffb800;
-  color: #000000;
-  border: none;
-  border-radius: 50px;
-  font-weight: 700;
-  font-size: 14px;
-  padding: 12px 20px;
-  width: 100%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: opacity 0.15s ease;
+.proceedCheckoutBtn:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
-.paypalBtn:hover {
-  opacity: 0.9;
-}
-
-.paypalText {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.paypalText em {
-  font-style: italic;
-  color: #003087;
-  font-weight: 900;
-  margin-right: 2px;
-}
-
-.paypalText strong {
-  color: #0079c1;
-  font-weight: 900;
-}
-
-.multipleAddressesBtn {
-  background: transparent;
-  border: 2px solid #a2a6b0;
-  color: #a2a6b0;
-  border-radius: 50px;
-  font-weight: 600;
-  font-size: 13px;
-  padding: 12px 20px;
-  width: 100%;
-  cursor: pointer;
+.selectHint {
+  margin: 0;
   text-align: center;
-  transition: all 0.15s ease;
-}
-
-.multipleAddressesBtn:hover {
-  border-color: var(--ts-color-primary);
-  color: var(--ts-color-primary);
+  font-size: 12px;
+  color: #c94d3f;
 }
 
 /* Zip Financing Teaser matching Figma */

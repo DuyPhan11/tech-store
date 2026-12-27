@@ -7,6 +7,9 @@ import { orderApi } from '../../lib/api/orderApi'
 import { reviewApi } from '../../lib/api/reviewApi'
 import { cartApi } from '../../lib/api/cartApi'
 import { useWishlist } from '../wishlist/WishlistContext'
+import { ConfirmDialog, type PendingConfirm } from '../../components/ui/ConfirmDialog'
+import { AddressMapPanel } from '../../components/ui/AddressMapPanel'
+import { PasswordInput } from '../../components/ui/PasswordInput'
 import { Pagination } from '../catalog/list/Pagination'
 import type { AddressItem, AddressPayload, UserProfile } from './accountTypes'
 import type { OrderResponse } from '../orders/orderTypes'
@@ -61,6 +64,7 @@ export function UserAccountPage() {
   const [cancelReasonInput, setCancelReasonInput] = useState('')
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
   
   // Real Profile & Address State
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -317,16 +321,25 @@ export function UserAccountPage() {
   }
 
   // Delete address
-  const handleDeleteAddress = async (id: number) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa địa chỉ này khỏi sổ địa chỉ?')) return
-    try {
-      await profileApi.deleteAddress(id)
-      showToastSuccess('Đã xóa địa chỉ thành công.')
-      await fetchProfileAndAddresses()
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể xóa địa chỉ.'
-      showToastError(msg)
-    }
+  const handleDeleteAddress = (id: number) => {
+    setConfirmState({
+      title: 'Xác nhận xóa địa chỉ',
+      message: 'Bạn có chắc chắn muốn xóa địa chỉ này khỏi sổ địa chỉ?',
+      confirmLabel: 'Xóa địa chỉ',
+      tone: 'danger',
+      onConfirm: async () => {
+        try {
+          await profileApi.deleteAddress(id)
+          showToastSuccess('Đã xóa địa chỉ thành công.')
+          await fetchProfileAndAddresses()
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Không thể xóa địa chỉ.'
+          showToastError(msg)
+        } finally {
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   // Set default address
@@ -507,13 +520,6 @@ export function UserAccountPage() {
               </>
             )}
           </nav>
-
-          {/* Widget 1: Compare Products */}
-          <div className={styles.sideWidget}>
-            <h3 className={styles.sideWidgetTitle}>So sánh sản phẩm</h3>
-            <p className={styles.sideWidgetText}>Bạn chưa có sản phẩm nào để so sánh.</p>
-          </div>
-
         </aside>
 
         {/* Right Main Content */}
@@ -979,9 +985,8 @@ export function UserAccountPage() {
                   <form className={styles.infoForm} onSubmit={handlePasswordSubmit}>
                     <div className={styles.formRow}>
                       <label htmlFor="old-password">Mật khẩu hiện tại *</label>
-                      <input
+                      <PasswordInput
                         id="old-password"
-                        type="password"
                         value={oldPassword}
                         onChange={e => setOldPassword(e.target.value)}
                         placeholder="Nhập mật khẩu cũ"
@@ -990,9 +995,8 @@ export function UserAccountPage() {
                     </div>
                     <div className={styles.formRow}>
                       <label htmlFor="new-password">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
-                      <input
+                      <PasswordInput
                         id="new-password"
-                        type="password"
                         value={newPassword}
                         onChange={e => setNewPassword(e.target.value)}
                         placeholder="Nhập mật khẩu mới"
@@ -1002,9 +1006,8 @@ export function UserAccountPage() {
                     </div>
                     <div className={styles.formRow}>
                       <label htmlFor="confirm-password">Xác nhận mật khẩu mới *</label>
-                      <input
+                      <PasswordInput
                         id="confirm-password"
-                        type="password"
                         value={confirmPassword}
                         onChange={e => setConfirmPassword(e.target.value)}
                         placeholder="Nhập lại mật khẩu mới"
@@ -1106,7 +1109,22 @@ export function UserAccountPage() {
                               type="button"
                               className={styles.cancelOrderBtn}
                               onClick={() => {
-                                void removeFromWishlist(item.productId)
+                                setConfirmState({
+                                  title: 'Xác nhận xóa sản phẩm yêu thích',
+                                  message: `Bạn có chắc chắn muốn xóa sản phẩm "${item.productName}" khỏi danh sách yêu thích không?`,
+                                  confirmLabel: 'Xóa',
+                                  tone: 'danger',
+                                  onConfirm: async () => {
+                                    try {
+                                      await removeFromWishlist(item.productId)
+                                      showToastSuccess('Đã xóa sản phẩm khỏi danh sách yêu thích.')
+                                    } catch (err: unknown) {
+                                      showToastError((err as Error)?.message || 'Không thể xóa sản phẩm khỏi danh sách yêu thích.')
+                                    } finally {
+                                      setConfirmState(null)
+                                    }
+                                  },
+                                })
                               }}
                             >
                               Xóa
@@ -1216,19 +1234,29 @@ export function UserAccountPage() {
                                 <button
                                   type="button"
                                   className={styles.cancelOrderBtn}
-                                  onClick={async () => {
-                                    try {
-                                      await reviewApi.hideReview(rev.id)
-                                      showToastSuccess('Đã ẩn đánh giá thành công.')
-                                      await fetchMyReviews()
-                                    } catch (err: unknown) {
-                                    showToastError((err as Error)?.message || 'Không thể ẩn đánh giá.')
-                                  }
-                                }}
-                              >
-                                Ẩn đánh giá
-                              </button>
-                            )}
+                                  onClick={() => {
+                                    setConfirmState({
+                                      title: 'Xác nhận ẩn đánh giá',
+                                      message: `Bạn có chắc chắn muốn ẩn đánh giá cho sản phẩm "${rev.productName}" không? Đánh giá sẽ không còn hiển thị công khai trên trang sản phẩm.`,
+                                      confirmLabel: 'Ẩn đánh giá',
+                                      tone: 'danger',
+                                      onConfirm: async () => {
+                                        try {
+                                          await reviewApi.hideReview(rev.id)
+                                          showToastSuccess('Đã ẩn đánh giá thành công.')
+                                          await fetchMyReviews()
+                                        } catch (err: unknown) {
+                                          showToastError((err as Error)?.message || 'Không thể ẩn đánh giá.')
+                                        } finally {
+                                          setConfirmState(null)
+                                        }
+                                      },
+                                    })
+                                  }}
+                                >
+                                  Ẩn đánh giá
+                                </button>
+                              )}
                           </td>
                         </tr>
                       ))}
@@ -1265,7 +1293,7 @@ export function UserAccountPage() {
       {/* Modal: Thêm / Sửa Địa chỉ */}
       {isAddressModalOpen && (
         <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="modal-addr-title">
-          <div className={styles.modalContent}>
+          <div className={`${styles.modalContent} ${styles.addressModalContent}`}>
             <div className={styles.modalHeader}>
               <h3 id="modal-addr-title" className={styles.modalTitle}>
                 {editingAddressId ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ giao nhận mới'}
@@ -1281,102 +1309,118 @@ export function UserAccountPage() {
             </div>
 
             <form onSubmit={handleSaveAddress}>
-              <div className={styles.infoForm} style={{ maxWidth: '100%' }}>
-                <div className={styles.formRow}>
-                  <label htmlFor="modal-name">Tên người nhận *</label>
-                  <input
-                    id="modal-name"
-                    type="text"
-                    value={modalRecipientName}
-                    onChange={e => setModalRecipientName(e.target.value)}
-                    placeholder="Nguyễn Văn A"
-                    required
-                  />
+              <div className={styles.addressModalSplit}>
+                <div className={styles.infoForm} style={{ maxWidth: '100%' }}>
+                  <div className={styles.formRow}>
+                    <label htmlFor="modal-name">Tên người nhận *</label>
+                    <input
+                      id="modal-name"
+                      type="text"
+                      value={modalRecipientName}
+                      onChange={e => setModalRecipientName(e.target.value)}
+                      placeholder="Nguyễn Văn A"
+                      required
+                    />
+                  </div>
+
+                  <div className={styles.formRow}>
+                    <label htmlFor="modal-phone">Số điện thoại *</label>
+                    <input
+                      id="modal-phone"
+                      type="tel"
+                      value={modalPhone}
+                      onChange={e => setModalPhone(e.target.value)}
+                      placeholder="0901234567"
+                      required
+                    />
+                  </div>
+
+                  <div className={styles.formRow}>
+                    <label htmlFor="modal-street">Địa chỉ chi tiết (số nhà, đường) *</label>
+                    <input
+                      id="modal-street"
+                      type="text"
+                      value={modalStreetAddress}
+                      onChange={e => setModalStreetAddress(e.target.value)}
+                      placeholder="123 Đường Lê Lợi"
+                      required
+                    />
+                  </div>
+
+                  <div className={styles.addressModalRowTwo}>
+                    <div className={styles.formRow}>
+                      <label htmlFor="modal-ward">Phường / Xã</label>
+                      <input
+                        id="modal-ward"
+                        type="text"
+                        value={modalWard}
+                        onChange={e => setModalWard(e.target.value)}
+                        placeholder="Phường Bến Nghé"
+                      />
+                    </div>
+
+                    <div className={styles.formRow}>
+                      <label htmlFor="modal-district">Quận / Huyện</label>
+                      <input
+                        id="modal-district"
+                        type="text"
+                        value={modalDistrict}
+                        onChange={e => setModalDistrict(e.target.value)}
+                        placeholder="Quận 1"
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.formRow}>
+                    <label htmlFor="modal-city">Tỉnh / Thành phố *</label>
+                    <input
+                      id="modal-city"
+                      type="text"
+                      value={modalCity}
+                      onChange={e => setModalCity(e.target.value)}
+                      placeholder="TP. Hồ Chí Minh"
+                      required
+                    />
+                  </div>
+
+                  <label className={styles.checkboxLabel}>
+                    <input
+                      type="checkbox"
+                      checked={modalIsDefault}
+                      onChange={e => setModalIsDefault(e.target.checked)}
+                    />
+                    <span>Đặt làm địa chỉ giao hàng mặc định</span>
+                  </label>
                 </div>
 
-                <div className={styles.formRow}>
-                  <label htmlFor="modal-phone">Số điện thoại *</label>
-                  <input
-                    id="modal-phone"
-                    type="tel"
-                    value={modalPhone}
-                    onChange={e => setModalPhone(e.target.value)}
-                    placeholder="0901234567"
-                    required
-                  />
-                </div>
+                <AddressMapPanel
+                  gpsLabel="Lấy vị trí GPS"
+                  height={255}
+                  addressQuery={[modalStreetAddress, modalWard, modalDistrict, modalCity].filter(Boolean).join(', ')}
+                  onResolved={detected => {
+                    if (detected.streetAddress) setModalStreetAddress(detected.streetAddress)
+                    if (detected.ward) setModalWard(detected.ward)
+                    if (detected.district) setModalDistrict(detected.district)
+                    if (detected.city) setModalCity(detected.city)
+                  }}
+                />
+              </div>
 
-                <div className={styles.formRow}>
-                  <label htmlFor="modal-street">Địa chỉ chi tiết (số nhà, đường) *</label>
-                  <input
-                    id="modal-street"
-                    type="text"
-                    value={modalStreetAddress}
-                    onChange={e => setModalStreetAddress(e.target.value)}
-                    placeholder="123 Đường Lê Lợi"
-                    required
-                  />
-                </div>
-
-                <div className={styles.formRow}>
-                  <label htmlFor="modal-ward">Phường / Xã</label>
-                  <input
-                    id="modal-ward"
-                    type="text"
-                    value={modalWard}
-                    onChange={e => setModalWard(e.target.value)}
-                    placeholder="Phường Bến Nghé"
-                  />
-                </div>
-
-                <div className={styles.formRow}>
-                  <label htmlFor="modal-district">Quận / Huyện</label>
-                  <input
-                    id="modal-district"
-                    type="text"
-                    value={modalDistrict}
-                    onChange={e => setModalDistrict(e.target.value)}
-                    placeholder="Quận 1"
-                  />
-                </div>
-
-                <div className={styles.formRow}>
-                  <label htmlFor="modal-city">Tỉnh / Thành phố *</label>
-                  <input
-                    id="modal-city"
-                    type="text"
-                    value={modalCity}
-                    onChange={e => setModalCity(e.target.value)}
-                    placeholder="TP. Hồ Chí Minh"
-                    required
-                  />
-                </div>
-
-                <label className={styles.checkboxLabel}>
-                  <input
-                    type="checkbox"
-                    checked={modalIsDefault}
-                    onChange={e => setModalIsDefault(e.target.checked)}
-                  />
-                  <span>Đặt làm địa chỉ giao hàng mặc định</span>
-                </label>
-
-                <div className={styles.modalActions}>
-                  <button
-                    type="button"
-                    className={styles.btnSecondary}
-                    onClick={() => setIsAddressModalOpen(false)}
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    className={styles.saveBtnPill}
-                    disabled={modalSubmitting}
-                  >
-                    {modalSubmitting ? 'Đang lưu...' : 'Lưu địa chỉ'}
-                  </button>
-                </div>
+              <div className={styles.modalActions} style={{ marginTop: '20px' }}>
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  onClick={() => setIsAddressModalOpen(false)}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className={styles.saveBtnPill}
+                  disabled={modalSubmitting}
+                >
+                  {modalSubmitting ? 'Đang lưu...' : 'Lưu địa chỉ'}
+                </button>
               </div>
             </form>
           </div>
@@ -1555,6 +1599,17 @@ export function UserAccountPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        cancelLabel={confirmState?.cancelLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

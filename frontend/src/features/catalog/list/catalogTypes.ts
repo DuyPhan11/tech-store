@@ -20,8 +20,8 @@ export interface CatalogProduct {
   reviewCount?: number
 }
 
-export const pageSize = 8
-export const allowedPageSizes = [8, 16, 24] as const
+export const pageSize = 10
+export const allowedPageSizes = [10, 20, 30] as const
 export type CatalogSort = 'default' | 'price-asc' | 'price-desc'
 
 export interface CatalogQuery {
@@ -134,4 +134,19 @@ export function toCategoryOptions(list: readonly PublicCategory[]): CatalogOptio
 
 export function toBrandOptions(list: readonly PublicBrand[]): CatalogOption[] {
   return list.map(b => ({ id: b.slug, name: b.name }))
+}
+
+/** Mở rộng id danh mục đang chọn sang các danh mục con trực tiếp (hỗ trợ lọc cha + con). */
+export function expandCategoryFilterIds(
+  categoryFilter: string,
+  categories: readonly PublicCategory[],
+): Set<number> | null {
+  if (!categoryFilter || categoryFilter === 'ALL') return null
+  const rootId = Number(categoryFilter)
+  if (!Number.isFinite(rootId)) return null
+  const ids = new Set<number>([rootId])
+  for (const c of categories) {
+    if (c.parentId === rootId) ids.add(c.id)
+  }
+  return ids
 }

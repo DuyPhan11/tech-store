@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { adminOrderApi } from '../../../lib/api/adminOrderApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
 import {
   CANCEL_REASON_MAX,
   DEFAULT_PAGE_SIZE,
@@ -67,6 +68,7 @@ export function AdminOrdersPage() {
   const [cancelReason, setCancelReason] = useState('')
   const [cancelError, setCancelError] = useState('')
   const [cancelling, setCancelling] = useState(false)
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -115,20 +117,35 @@ export function AdminOrdersPage() {
     if (selectedOrder && selectedOrder.id === saved.id) setSelectedOrder(saved)
   }
 
-  const handleStep = async (order: AdminOrder, target: 'CONFIRMED' | 'SHIPPING' | 'COMPLETED') => {
+  const handleStep = (order: AdminOrder, target: 'CONFIRMED' | 'SHIPPING' | 'COMPLETED') => {
     if (pendingId !== null) return
-    setPendingId(order.id)
-    setPageError('')
-    try {
-      const saved = await adminOrderApi.updateStatus(order.id, target)
-      refreshDetail(saved)
-      setToast(STEP_BUTTONS[target].toast)
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingId(null)
-      reload()
+    const targetLabels: Record<'CONFIRMED' | 'SHIPPING' | 'COMPLETED', { title: string; nextText: string }> = {
+      CONFIRMED: { title: 'Xác nhận duyệt đơn hàng', nextText: 'Đã xác nhận' },
+      SHIPPING: { title: 'Xác nhận xuất kho & giao hàng', nextText: 'Đang giao hàng' },
+      COMPLETED: { title: 'Xác nhận hoàn thành đơn hàng', nextText: 'Đã hoàn thành' },
     }
+    const { title, nextText } = targetLabels[target]
+    setConfirmState({
+      title: `${title} #${order.orderCode}`,
+      message: `Bạn có chắc chắn muốn chuyển đơn hàng #${order.orderCode} sang trạng thái "${nextText}" không?`,
+      confirmLabel: STEP_BUTTONS[target].label,
+      tone: 'primary',
+      onConfirm: async () => {
+        setPendingId(order.id)
+        setPageError('')
+        try {
+          const saved = await adminOrderApi.updateStatus(order.id, target)
+          refreshDetail(saved)
+          setToast(STEP_BUTTONS[target].toast)
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingId(null)
+          setConfirmState(null)
+          reload()
+        }
+      },
+    })
   }
 
   const openDetail = async (order: AdminOrder) => {
@@ -227,7 +244,7 @@ export function AdminOrdersPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý đơn hàng (Orders)</h1>
+          <h1>Quản lý đơn hàng</h1>
           <p>Xem toàn bộ đơn hàng khách đặt, duyệt đơn, bàn giao vận chuyển và cập nhật trạng thái thanh toán.</p>
         </div>
       </div>
@@ -280,7 +297,16 @@ export function AdminOrdersPage() {
 
       {/* Orders Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '14%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Mã đơn</th>
@@ -499,6 +525,16 @@ export function AdminOrdersPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

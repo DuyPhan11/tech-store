@@ -27,13 +27,21 @@ function search(params = {}) {
   return source(readQuery(new URLSearchParams(params)), new globalThis.AbortController().signal)
 }
 
-test('default public results preserve fixture order, with eight items on the first page', async () => {
+function searchWithSize(params = {}, size = 5) {
+  return source({ ...readQuery(new URLSearchParams(params)), size }, new globalThis.AbortController().signal)
+}
+
+test('default public results preserve fixture order, with up to ten items on the first page', async () => {
   const first = await search()
-  const last = await search({ page: '2' })
-  assert.equal(first.products.length, 8)
+  assert.equal(first.products.length, Math.min(10, products.length))
   assert.equal(first.total, products.length)
-  assert.deepEqual([...first.products, ...last.products], products)
-  assert.deepEqual(await search({ page: '100' }), last)
+  assert.deepEqual(first.products, products.slice(0, 10))
+
+  const pagedFirst = await searchWithSize({ page: '1' }, 5)
+  const pagedLast = await searchWithSize({ page: '2' }, 5)
+  assert.equal(pagedFirst.products.length, 5)
+  assert.deepEqual([...pagedFirst.products, ...pagedLast.products], products)
+  assert.deepEqual(await searchWithSize({ page: '100' }, 5), pagedLast)
 })
 
 test('Vietnamese name search ignores whitespace, case, accents and crossed d', async () => {
@@ -53,13 +61,13 @@ test('combines category, brand, keyword and inclusive single-sided or equal pric
 
 test('sorts the complete result before pagination and leaves default order intact', async () => {
   for (const sort of ['price-asc', 'price-desc']) {
-    const first = await search({ sort })
-    const last = await search({ sort, page: '2' })
+    const first = await searchWithSize({ sort, page: '1' }, 5)
+    const last = await searchWithSize({ sort, page: '2' }, 5)
     const expected = [...products].sort((a, b) =>
       sort === 'price-asc' ? a.priceVnd - b.priceVnd : b.priceVnd - a.priceVnd)
     assert.deepEqual([...first.products, ...last.products], expected)
   }
-  assert.deepEqual((await search()).products, products.slice(0, 8))
+  assert.deepEqual((await search()).products, products.slice(0, 10))
 })
 
 test('invalid page and sort use defaults, and aborted requests reject', async () => {
@@ -116,6 +124,16 @@ test('ProductGallery renders primary image and thumbnail strip with alt text', a
   // Fallback khi không có ảnh
   const fallbackHtml = renderToStaticMarkup(createElement(ProductGallery, { images: [], productName: 'Empty Product' }))
   assert.match(fallbackHtml, /Chưa có ảnh/)
+})
+
+test('priceFormat helpers format and parse VND thousand-dot separators', async () => {
+  const { formatPriceDigits, parsePriceDigits } = await server.ssrLoadModule('/src/components/ui/priceFormat.ts')
+  assert.equal(formatPriceDigits('10000000'), '10.000.000')
+  assert.equal(formatPriceDigits('1000000'), '1.000.000')
+  assert.equal(formatPriceDigits('0'), '0')
+  assert.equal(formatPriceDigits(''), '')
+  assert.equal(parsePriceDigits('10.000.000'), '10000000')
+  assert.equal(parsePriceDigits('001500000'), '1500000')
 })
 
 

@@ -1,8 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { adminInventoryApi } from '../../../lib/api/adminInventoryApi'
 import { adminProductApi } from '../../../lib/api/adminProductApi'
+import { catalogApi } from '../../../lib/api/catalogApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
+import type { PublicBrand, PublicCategory } from '../../catalog/list/catalogTypes'
 import type { AdminProduct } from '../products/adminProductTypes'
+import { InventoryProductPicker } from './InventoryProductPicker'
 import {
   ADJUST_TYPE_LABELS,
   stockLevel,
@@ -43,20 +47,26 @@ function errorMessage(err: unknown): string {
 export function AdminInventoryPage() {
   const [inventory, setInventory] = useState<InventoryItem[]>([])
   const [branches, setBranches] = useState<InventoryBranchOption[]>([])
+  const [categories, setCategories] = useState<PublicCategory[]>([])
+  const [brands, setBrands] = useState<PublicBrand[]>([])
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
 
   const [branchFilter, setBranchFilter] = useState('ALL')
+  const [categoryFilter, setCategoryFilter] = useState('ALL')
+  const [brandFilter, setBrandFilter] = useState('ALL')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
 
   const [pendingRowId, setPendingRowId] = useState<number | null>(null)
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   const [modal, setModal] = useState<ModalKind>(null)
   const [form, setForm] = useState<ModalForm>(emptyModalForm)
   const [products, setProducts] = useState<AdminProduct[] | null>(null)
+  const [allInventories, setAllInventories] = useState<InventoryItem[] | null>(null)
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -69,8 +79,16 @@ export function AdminInventoryPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    adminInventoryApi.listBranches(controller.signal)
-      .then(setBranches)
+    Promise.all([
+      adminInventoryApi.listBranches(controller.signal),
+      catalogApi.getCategories(controller.signal),
+      catalogApi.getBrands(controller.signal),
+    ])
+      .then(([branchList, catList, brandList]) => {
+        setBranches(branchList)
+        setCategories(catList)
+        setBrands(brandList)
+      })
       .catch(err => {
         if (!controller.signal.aborted) setPageError(errorMessage(err))
       })
@@ -80,7 +98,15 @@ export function AdminInventoryPage() {
   useEffect(() => {
     const controller = new AbortController()
     adminInventoryApi
-      .listInventories({ branchId: branchFilter === 'ALL' ? null : Number(branchFilter), q: query }, controller.signal)
+      .listInventories(
+        {
+          branchId: branchFilter === 'ALL' ? null : Number(branchFilter),
+          categoryId: categoryFilter === 'ALL' ? null : Number(categoryFilter),
+          brandId: brandFilter === 'ALL' ? null : Number(brandFilter),
+          q: query,
+        },
+        controller.signal,
+      )
       .then(items => {
         setInventory(items)
         setLoadState({ status: 'ready' })
@@ -89,7 +115,7 @@ export function AdminInventoryPage() {
         if (!controller.signal.aborted) setLoadState({ status: 'error', message: errorMessage(err) })
       })
     return () => controller.abort()
-  }, [branchFilter, query, reloadKey])
+  }, [branchFilter, categoryFilter, brandFilter, query, reloadKey])
 
   useEffect(() => {
     if (!toast) return
@@ -104,27 +130,51 @@ export function AdminInventoryPage() {
 
   const activeBranches = branches.filter(b => b.status === 'ACTIVE')
 
+  const stockMap = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const item of allInventories ?? inventory) {
+      map.set(`${item.productId}:${item.branchId}`, item.quantity)
+    }
+    return map
+  }, [allInventories, inventory])
+
+  const selectedBranchIdForPicker = modal === 'TRANSFER' ? form.fromBranchId : form.branchId
+  const selectedBranchNameForPicker = activeBranches.find(b => String(b.id) === selectedBranchIdForPicker)?.name
+
   // ---------------- Thao tác nhanh trên một dòng ----------------
 
-  const handleQuickAdjust = async (item: InventoryItem, type: 'INBOUND' | 'OUTBOUND', quantity: number) => {
+  const handleQuickAdjust = (item: InventoryItem, type: 'INBOUND' | 'OUTBOUND', quantity: number) => {
     if (pendingRowId !== null) return
-    setPendingRowId(item.inventoryId)
-    setPageError('')
-    try {
-      const saved = await adminInventoryApi.adjust({
-        productId: item.productId,
-        branchId: item.branchId,
-        type,
-        quantity,
-        reason: type === 'INBOUND' ? `Nhập nhanh +${quantity}` : `Xuất nhanh −${quantity}`,
-      })
-      setInventory(prev => prev.map(row => (row.inventoryId === saved.inventoryId ? saved : row)))
-      setToast('Đã cập nhật số lượng tồn kho!')
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingRowId(null)
-    }
+    const isOutbound = type === 'OUTBOUND'
+    const nextQty = isOutbound ? Math.max(0, item.quantity - quantity) : item.quantity + quantity
+    setConfirmState({
+      title: isOutbound ? 'Xác nhận giảm tồn kho' : 'Xác nhận tăng tồn kho',
+      message: isOutbound
+        ? `Bạn có chắc chắn muốn xuất nhanh ${quantity} chiếc "${item.productName}" (${item.sku}) tại ${item.branchName} (${item.quantity} → ${nextQty} chiếc) không?`
+        : `Bạn có chắc chắn muốn nhập nhanh +${quantity} chiếc "${item.productName}" (${item.sku}) tại ${item.branchName} (${item.quantity} → ${nextQty} chiếc) không?`,
+      confirmLabel: isOutbound ? `Xuất −${quantity}` : `Nhập +${quantity}`,
+      tone: isOutbound ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setPendingRowId(item.inventoryId)
+        setPageError('')
+        try {
+          const saved = await adminInventoryApi.adjust({
+            productId: item.productId,
+            branchId: item.branchId,
+            type,
+            quantity,
+            reason: type === 'INBOUND' ? `Nhập nhanh +${quantity}` : `Xuất nhanh −${quantity}`,
+          })
+          setInventory(prev => prev.map(row => (row.inventoryId === saved.inventoryId ? saved : row)))
+          setToast('Đã cập nhật số lượng tồn kho!')
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingRowId(null)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   // ---------------- Modal ----------------
@@ -145,6 +195,9 @@ export function AdminInventoryPage() {
         .then(setProducts)
         .catch(err => setFormError(errorMessage(err)))
     }
+    adminInventoryApi.listInventories()
+      .then(setAllInventories)
+      .catch(() => {})
   }
 
   const closeModal = () => {
@@ -212,7 +265,23 @@ export function AdminInventoryPage() {
     }
   }
 
-  const setField = (field: keyof ModalForm) => (value: string) => setForm(prev => ({ ...prev, [field]: value }))
+  const setField = (field: keyof ModalForm) => (value: string) => {
+    setForm(prev => {
+      const next = { ...prev, [field]: value }
+      setFieldErrors(errs => {
+        if (!errs[field] && !errs.toBranchId && !errs.fromBranchId) return errs
+        const updated = { ...errs }
+        delete updated[field]
+        if ((field === 'fromBranchId' || field === 'toBranchId') && next.fromBranchId !== next.toBranchId) {
+          delete updated.fromBranchId
+          delete updated.toBranchId
+        }
+        return updated
+      })
+      return next
+    })
+    if (formError) setFormError('')
+  }
 
   const branchSelect = (id: string, label: string, field: 'branchId' | 'fromBranchId' | 'toBranchId') => (
     <div className={styles.formGroup}>
@@ -239,7 +308,7 @@ export function AdminInventoryPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý kho hàng & Tồn kho (Inventory)</h1>
+          <h1>Quản lý kho hàng & Tồn kho</h1>
           <p>Theo dõi mức tồn kho đa chi nhánh, cảnh báo hết hàng và điều phối luân chuyển hàng hóa.</p>
         </div>
         <div className={styles.headerActions}>
@@ -279,6 +348,45 @@ export function AdminInventoryPage() {
               </option>
             ))}
           </select>
+
+          <select
+            value={categoryFilter}
+            onChange={e => setCategoryFilter(e.target.value)}
+            className={styles.selectInput}
+            aria-label="Lọc theo danh mục"
+          >
+            <option value="ALL">Tất cả danh mục</option>
+            {categories.map(c => (
+              <option key={c.id} value={String(c.id)}>{c.name}</option>
+            ))}
+          </select>
+
+          <select
+            value={brandFilter}
+            onChange={e => setBrandFilter(e.target.value)}
+            className={styles.selectInput}
+            aria-label="Lọc theo hãng"
+          >
+            <option value="ALL">Tất cả hãng</option>
+            {brands.map(b => (
+              <option key={b.id} value={String(b.id)}>{b.name}</option>
+            ))}
+          </select>
+
+          {(search || branchFilter !== 'ALL' || categoryFilter !== 'ALL' || brandFilter !== 'ALL') && (
+            <button
+              type="button"
+              className={styles.actionBtn}
+              onClick={() => {
+                setSearch('')
+                setBranchFilter('ALL')
+                setCategoryFilter('ALL')
+                setBrandFilter('ALL')
+              }}
+            >
+              Đặt lại bộ lọc
+            </button>
+          )}
         </div>
         <div style={{ fontSize: '13px', color: 'var(--ts-color-muted)' }}>
           Hiển thị <strong>{inventory.length}</strong> bản ghi kho
@@ -294,7 +402,16 @@ export function AdminInventoryPage() {
 
       {/* Inventory Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '27%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '13%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Sản phẩm</th>
@@ -327,7 +444,16 @@ export function AdminInventoryPage() {
               const busy = pendingRowId === item.inventoryId
               return (
                 <tr key={item.inventoryId}>
-                  <td style={{ fontWeight: 600 }}>{item.productName}</td>
+                  <td>
+                    <div className={styles.productMeta}>
+                      <span className={styles.productName}>{item.productName}</span>
+                      {(item.categoryName || item.brandName) && (
+                        <span className={styles.subText}>
+                          {[item.categoryName, item.brandName].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td><code>{item.sku}</code></td>
                   <td>
                     {item.branchName}
@@ -392,7 +518,7 @@ export function AdminInventoryPage() {
       {modal !== null && (
         <div className={styles.modalOverlay} onClick={closeModal}>
           <div
-            className={styles.modalWindow}
+            className={`${styles.modalWindow} ${styles.modalWindowWide}`}
             onClick={e => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -410,27 +536,10 @@ export function AdminInventoryPage() {
               <div className={styles.modalBody}>
                 {formError && <div className={styles.errorNotice} role="alert">{formError}</div>}
 
-                <div className={styles.formGroup}>
-                  <label htmlFor="inv-prod">{modal === 'TRANSFER' ? 'Chọn sản phẩm cần chuyển *' : 'Sản phẩm *'}</label>
-                  <select
-                    id="inv-prod"
-                    value={form.productId}
-                    onChange={e => setField('productId')(e.target.value)}
-                    disabled={products === null}
-                    aria-invalid={fieldErrors.productId ? true : undefined}
-                  >
-                    <option value="">{products === null ? 'Đang tải sản phẩm...' : '— Chọn sản phẩm —'}</option>
-                    {(products ?? []).map(p => (
-                      <option key={p.id} value={String(p.id)}>{p.name} ({p.sku})</option>
-                    ))}
-                  </select>
-                  {fieldErrors.productId && <span className={styles.fieldError}>{fieldErrors.productId}</span>}
-                </div>
-
                 {modal === 'TRANSFER' ? (
                   <div className={styles.formRowTwo}>
-                    {branchSelect('tr-from', 'Chi nhánh xuất hàng (Source)', 'fromBranchId')}
-                    {branchSelect('tr-to', 'Chi nhánh nhận hàng (Target)', 'toBranchId')}
+                    {branchSelect('tr-from', 'Chi nhánh xuất hàng', 'fromBranchId')}
+                    {branchSelect('tr-to', 'Chi nhánh nhận hàng', 'toBranchId')}
                   </div>
                 ) : (
                   <div className={styles.formRowTwo}>
@@ -445,6 +554,20 @@ export function AdminInventoryPage() {
                     </div>
                   </div>
                 )}
+
+                <InventoryProductPicker
+                  label={modal === 'TRANSFER' ? 'Chọn sản phẩm cần chuyển *' : 'Chọn sản phẩm *'}
+                  products={products}
+                  categories={categories}
+                  brands={brands}
+                  selectedProductId={form.productId}
+                  onSelectProduct={setField('productId')}
+                  branchIdForStock={selectedBranchIdForPicker}
+                  branchNameForStock={selectedBranchNameForPicker}
+                  stockMap={stockMap}
+                  isTransfer={modal === 'TRANSFER'}
+                  error={fieldErrors.productId}
+                />
 
                 <div className={styles.formGroup}>
                   <label htmlFor="inv-qty">
@@ -490,6 +613,16 @@ export function AdminInventoryPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

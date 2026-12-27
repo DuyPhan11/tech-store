@@ -65,5 +65,5 @@ app:
     ipn-url: ${MOMO_IPN_URL:https://webhook.site/tech-store-momo-ipn}
   gemini:
     api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:450}

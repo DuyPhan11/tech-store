@@ -132,7 +132,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             Coupon coupon = couponRepository.findByCode(couponCode)
                     .orElseThrow(() -> new InvalidCouponException(InvalidCouponException.Reason.NOT_FOUND,
                             "Mã giảm giá " + couponCode + " không tồn tại"));
-            couponService.validateForCheckout(coupon, userId, totalItemsAmount, LocalDateTime.now());
+            couponService.validate(coupon, userId, totalItemsAmount, LocalDateTime.now());
             discountAmount = couponService.calculateDiscount(coupon, totalItemsAmount);
         }
         return totalItemsAmount.subtract(discountAmount);

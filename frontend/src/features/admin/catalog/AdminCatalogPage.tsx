@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { adminCatalogApi } from '../../../lib/api/adminCatalogApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
 import {
   SLUG_PATTERN,
   toSlug,
@@ -62,6 +63,7 @@ export function AdminCatalogPage() {
 
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -209,34 +211,58 @@ export function AdminCatalogPage() {
     }
   }
 
-  const toggleCategory = async (cat: AdminCategory) => {
+  const toggleCategory = (cat: AdminCategory) => {
     const next: CatalogStatus = cat.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
-    setPendingStatusKey(`cat-${cat.id}`)
-    setPageError('')
-    try {
-      const updated = await adminCatalogApi.updateCategoryStatus(cat.id, next)
-      setCategories(prev => prev.map(c => (c.id === updated.id ? updated : c)))
-      setToast('Đã cập nhật trạng thái danh mục!')
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingStatusKey(null)
-    }
+    const isHiding = next === 'INACTIVE'
+    setConfirmState({
+      title: isHiding ? 'Xác nhận ẩn danh mục' : 'Xác nhận hiển thị danh mục',
+      message: isHiding
+        ? `Bạn có chắc chắn muốn ẩn danh mục "${cat.name}" không? Sản phẩm thuộc danh mục này có thể bị ẩn theo.`
+        : `Bạn có chắc chắn muốn hiển thị lại danh mục "${cat.name}" không?`,
+      confirmLabel: isHiding ? 'Ẩn danh mục' : 'Hiển thị',
+      tone: isHiding ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setPendingStatusKey(`cat-${cat.id}`)
+        setPageError('')
+        try {
+          const updated = await adminCatalogApi.updateCategoryStatus(cat.id, next)
+          setCategories(prev => prev.map(c => (c.id === updated.id ? updated : c)))
+          setToast('Đã cập nhật trạng thái danh mục!')
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingStatusKey(null)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
-  const toggleBrand = async (brand: AdminBrand) => {
+  const toggleBrand = (brand: AdminBrand) => {
     const next: CatalogStatus = brand.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
-    setPendingStatusKey(`br-${brand.id}`)
-    setPageError('')
-    try {
-      const updated = await adminCatalogApi.updateBrandStatus(brand.id, next)
-      setBrands(prev => prev.map(b => (b.id === updated.id ? updated : b)))
-      setToast('Đã cập nhật trạng thái thương hiệu!')
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingStatusKey(null)
-    }
+    const isHiding = next === 'INACTIVE'
+    setConfirmState({
+      title: isHiding ? 'Xác nhận ẩn thương hiệu' : 'Xác nhận hiển thị thương hiệu',
+      message: isHiding
+        ? `Bạn có chắc chắn muốn ẩn thương hiệu "${brand.name}" không?`
+        : `Bạn có chắc chắn muốn hiển thị lại thương hiệu "${brand.name}" không?`,
+      confirmLabel: isHiding ? 'Ẩn thương hiệu' : 'Hiển thị',
+      tone: isHiding ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setPendingStatusKey(`br-${brand.id}`)
+        setPageError('')
+        try {
+          const updated = await adminCatalogApi.updateBrandStatus(brand.id, next)
+          setBrands(prev => prev.map(b => (b.id === updated.id ? updated : b)))
+          setToast('Đã cập nhật trạng thái thương hiệu!')
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingStatusKey(null)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   const fieldLabel = isCategoryTab ? 'danh mục' : 'thương hiệu'
@@ -264,7 +290,7 @@ export function AdminCatalogPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý danh mục & thương hiệu (Catalog)</h1>
+          <h1>Quản lý danh mục & thương hiệu</h1>
           <p>Thiết lập cây phân cấp danh mục ngành hàng và các thương hiệu công nghệ đối tác phân phối.</p>
         </div>
         <div className={styles.headerActions}>
@@ -305,7 +331,15 @@ export function AdminCatalogPage() {
       {/* Categories View */}
       {loadState.status === 'ready' && isCategoryTab && (
         <div className={styles.tableWrapper}>
-          <table className={styles.dataTable}>
+          <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+            <colgroup>
+              <col style={{ width: '19%' }} />
+              <col style={{ width: '21%' }} />
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '13%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Tên danh mục</th>
@@ -359,7 +393,14 @@ export function AdminCatalogPage() {
       {/* Brands View */}
       {loadState.status === 'ready' && !isCategoryTab && (
         <div className={styles.tableWrapper}>
-          <table className={styles.dataTable}>
+          <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+            <colgroup>
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '22%' }} />
+              <col style={{ width: '18%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '21%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Tên thương hiệu</th>
@@ -516,6 +557,16 @@ export function AdminCatalogPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

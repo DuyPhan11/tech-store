@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { ProductCard } from '../ProductCard'
 import { Pagination } from './Pagination'
-import { useWishlist } from '../../wishlist/WishlistContext'
+import { FILTER_PRICE_PRESETS, formatPriceDigits, parsePriceDigits } from '../../../components/ui/priceFormat'
 import { allowedPageSizes, pageSize, readQuery, type CatalogOption, type CatalogPage, type CatalogQuery, type CatalogSource } from './catalogTypes'
 import { apiCatalogSource } from './apiCatalogSource'
 import styles from './ProductListPage.module.css'
@@ -19,12 +19,10 @@ function FiltersSidebar({
 }: Options & { query: CatalogQuery; update: Update; reset: () => void }) {
   const [catOpen, setCatOpen] = useState(true)
   const [priceOpen, setPriceOpen] = useState(true)
-  const [colorOpen, setColorOpen] = useState(true)
   const [brandOpen, setBrandOpen] = useState(true)
   const [minVal, setMinVal] = useState(query.minPrice !== undefined ? String(query.minPrice) : '')
   const [maxVal, setMaxVal] = useState(query.maxPrice !== undefined ? String(query.maxPrice) : '')
   const [priceError, setPriceError] = useState('')
-  const { items: wishlistItems } = useWishlist()
 
   useEffect(() => {
     setMinVal(query.minPrice !== undefined ? String(query.minPrice) : '')
@@ -151,22 +149,51 @@ function FiltersSidebar({
                 })}
               </ul>
 
-              {/* Custom Range Input */}
+              {/* Custom Range Input + Quick Dropdowns */}
               <form onSubmit={handlePriceApply} className={styles.customPriceForm}>
                 <div className={styles.priceInputRow}>
-                  <input
-                    type="number"
-                    placeholder="Giá từ..."
-                    value={minVal}
+                  <select
+                    aria-label="Chọn nhanh giá tối thiểu"
+                    value={FILTER_PRICE_PRESETS.some(p => p.value === minVal) ? minVal : ''}
                     onChange={e => setMinVal(e.target.value)}
+                    className={styles.pricePresetSelect}
+                  >
+                    <option value="">Từ mức...</option>
+                    {FILTER_PRICE_PRESETS.map(p => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                  <span>—</span>
+                  <select
+                    aria-label="Chọn nhanh giá tối đa"
+                    value={FILTER_PRICE_PRESETS.some(p => p.value === maxVal) ? maxVal : ''}
+                    onChange={e => setMaxVal(e.target.value)}
+                    className={styles.pricePresetSelect}
+                  >
+                    <option value="">Đến mức...</option>
+                    {FILTER_PRICE_PRESETS.filter(p => p.value !== '0').map(p => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className={styles.priceInputRow}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Giá tối thiểu"
+                    placeholder="Giá từ..."
+                    value={formatPriceDigits(minVal)}
+                    onChange={e => setMinVal(parsePriceDigits(e.target.value))}
                     className={styles.priceInput}
                   />
                   <span>—</span>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Giá tối đa"
                     placeholder="Giá đến..."
-                    value={maxVal}
-                    onChange={e => setMaxVal(e.target.value)}
+                    value={formatPriceDigits(maxVal)}
+                    onChange={e => setMaxVal(parsePriceDigits(e.target.value))}
                     className={styles.priceInput}
                   />
                 </div>
@@ -179,27 +206,7 @@ function FiltersSidebar({
           )}
         </div>
 
-        {/* 3. Color Swatches */}
-        <div className={styles.filterSection}>
-          <button
-            type="button"
-            className={styles.accordionHeader}
-            onClick={() => setColorOpen(!colorOpen)}
-          >
-            <span>Màu sắc</span>
-            <span className={styles.chevronIcon}>{colorOpen ? '▴' : '▾'}</span>
-          </button>
-          {colorOpen && (
-            <div className={styles.colorSwatches}>
-              <span className={`${styles.swatch} ${styles.swatchBlack}`} title="Đen" />
-              <span className={`${styles.swatch} ${styles.swatchRed}`} title="Đỏ" />
-              <span className={`${styles.swatch} ${styles.swatchBlue}`} title="Xanh" />
-              <span className={`${styles.swatch} ${styles.swatchSilver}`} title="Bạc" />
-            </div>
-          )}
-        </div>
-
-        {/* 4. Filter Brands */}
+        {/* 3. Filter Brands */}
         <div className={styles.filterSection}>
           <button
             type="button"
@@ -228,48 +235,6 @@ function FiltersSidebar({
             </ul>
           )}
         </div>
-      </div>
-
-      {/* 5. Compare Products Card */}
-      <div className={styles.infoCardBlock}>
-        <h3>So sánh sản phẩm</h3>
-        <p>Chưa có sản phẩm nào trong danh sách so sánh.</p>
-      </div>
-
-      {/* 6. My Wish List Card */}
-      <div className={styles.infoCardBlock}>
-        <h3>Sản phẩm yêu thích ({wishlistItems.length})</h3>
-        {wishlistItems.length === 0 ? (
-          <p>Chưa có sản phẩm nào trong danh sách yêu thích.</p>
-        ) : (
-          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: '8px', fontSize: '13px' }}>
-            {wishlistItems.slice(0, 3).map(item => (
-              <li key={item.productId}>
-                <a href={`/products/${item.productSlug}`} style={{ color: '#0156FF', textDecoration: 'none' }}>
-                  {item.productName}
-                </a>
-              </li>
-            ))}
-            <li>
-              <a href="/account?tab=wishlist" style={{ color: '#475569', fontSize: '12px' }}>
-                Xem tất cả →
-              </a>
-            </li>
-          </ul>
-        )}
-      </div>
-
-      {/* 7. Noblechairs Vertical Banner */}
-      <div
-        className={styles.nobleBanner}
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.85)), url(https://images.unsplash.com/photo-1598550476439-6847785fcea6?w=400&auto=format&fit=crop&q=80)',
-        }}
-      >
-        <span className={styles.nobleBrand}>noblechairs</span>
-        <h4>THE ICON SERIES</h4>
-        <span className={styles.nobleTagline}>— Khẳng định vị thế dẫn đầu —</span>
       </div>
     </aside>
   )
@@ -351,7 +316,6 @@ export function ProductListPage({
   categories,
   brands,
 }: Options & { source?: CatalogSource }) {
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const query = useMemo(() => readQuery(params), [params])
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -471,27 +435,7 @@ export function ProductListPage({
 
   return (
     <div className={styles.catalogPage}>
-      {/* 1. ASUS TUF GAMING Top Banner */}
-      <section className={styles.topPromoBanner} aria-label="Ưu đãi Asus TUF Gaming">
-        <div className={styles.promoContent}>
-          <div className={styles.asusLogo}>ASUS</div>
-          <div className={styles.promoTextWrap}>
-            <h2 className={styles.promoTitle}>ASUS TUF GAMING FX505</h2>
-            <p className={styles.promoDesc}>HIỆU NĂNG ĐỈNH CAO — MỨC GIÁ HỢP LÝ</p>
-          </div>
-          <img
-            src="https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=350&auto=format&fit=crop&q=80"
-            alt="Asus TUF Gaming Laptop"
-            className={styles.promoLaptopImg}
-          />
-          <button type="button" className={styles.promoShopBtn} onClick={() => navigate('/products/nova-14')}>
-            XEM NGAY
-          </button>
-          <div className={styles.tufLogo}>TUF GAMING</div>
-        </div>
-      </section>
-
-      {/* 2. Breadcrumbs */}
+      {/* 1. Breadcrumbs */}
       <nav aria-label="Đường dẫn trang" className={styles.breadcrumb}>
         {breadcrumbItems.map((item, idx) => {
           const isLast = idx === breadcrumbItems.length - 1
@@ -697,21 +641,6 @@ export function ProductListPage({
           />
         </div>
       </div>
-
-      {/* 6. SEO Article Block */}
-      <section className={styles.seoArticleSection}>
-        <p className={styles.seoArticleText}>
-          Tech Store mang đến những sản phẩm công nghệ chính hãng chất lượng cao từ các thương hiệu hàng đầu thế giới như ASUS, Lenovo, Acer, HP, MSI... Tất cả sản phẩm đều được kiểm định nguồn gốc xuất xứ rõ ràng, bảo hành chính hãng và hỗ trợ kỹ thuật tận tâm.
-        </p>
-        <p className={styles.seoArticleText}>
-          Chúng tôi cam kết cung cấp mức giá cạnh tranh nhất thị trường cùng nhiều chương trình ưu đãi, trả góp linh hoạt và giao hàng nhanh chóng trên toàn quốc. Đội ngũ tư vấn viên am hiểu công nghệ luôn sẵn sàng hỗ trợ bạn lựa chọn sản phẩm phù hợp nhất với nhu cầu làm việc, học tập hay giải trí.
-        </p>
-        <div className={styles.moreBtnCenter}>
-          <button type="button" className={styles.morePillBtn}>
-            Xem thêm nội dung
-          </button>
-        </div>
-      </section>
     </div>
   )
 }

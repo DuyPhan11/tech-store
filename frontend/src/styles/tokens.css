@@ -8,6 +8,10 @@
   font-display: swap;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 :root {
   --ts-cobalt-500: #0156ff;
   --ts-cobalt-600: #0048d9;

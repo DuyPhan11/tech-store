@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { adminInventoryApi } from '../../../lib/api/adminInventoryApi'
 import { adminOrderApi } from '../../../lib/api/adminOrderApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
 import { dashboardApi } from '../../../lib/api/dashboardApi'
 import type { InventoryBranchOption } from '../inventory/adminInventoryTypes'
 import { formatDateTime, type AdminOrder } from '../orders/adminOrderTypes'
@@ -68,6 +69,7 @@ export function AdminDashboard() {
 
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   // Chi nhánh cho bộ lọc: API UC18 dùng được cho cả Staff và Admin
   useEffect(() => {
@@ -127,20 +129,29 @@ export function AdminDashboard() {
     if (next.branchId != null) setBranchId(next.branchId)
   }
 
-  const handleQuickConfirm = async (order: AdminOrder) => {
+  const handleQuickConfirm = (order: AdminOrder) => {
     if (confirmingId !== null) return
-    setConfirmingId(order.id)
-    setPageError('')
-    try {
-      await adminOrderApi.updateStatus(order.id, 'CONFIRMED')
-      setToast(`Đã xác nhận đơn hàng #${order.orderCode}!`)
-      reload()
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setConfirmingId(null)
-      reloadPending()
-    }
+    setConfirmState({
+      title: `Xác nhận duyệt đơn hàng #${order.orderCode}`,
+      message: `Bạn có chắc chắn muốn chuyển đơn hàng #${order.orderCode} sang trạng thái "Đã xác nhận" không?`,
+      confirmLabel: 'Duyệt đơn',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmingId(order.id)
+        setPageError('')
+        try {
+          await adminOrderApi.updateStatus(order.id, 'CONFIRMED')
+          setToast(`Đã xác nhận đơn hàng #${order.orderCode}!`)
+          reload()
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setConfirmingId(null)
+          setConfirmState(null)
+          reloadPending()
+        }
+      },
+    })
   }
 
   const summary = data?.summary
@@ -195,7 +206,7 @@ export function AdminDashboard() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Tổng quan hệ thống (Dashboard)</h1>
+          <h1>Tổng quan hệ thống</h1>
           <p>Báo cáo chỉ số kinh doanh, hoạt động đơn hàng và tình trạng kho hàng toàn hệ thống Tech Store.</p>
         </div>
         <div className={styles.headerActions}>
@@ -302,8 +313,8 @@ export function AdminDashboard() {
                   <div className={styles.chartBarTrack}>
                     <div className={styles.chartBarFill} style={{ height: `${heights[i]}%` }} />
                   </div>
-                  <span className={styles.chartLabel} style={{ visibility: showDayLabel(i, byDay.length) ? 'visible' : 'hidden', whiteSpace: 'nowrap' }}>
-                    {dayLabel(d.date, byDay.length <= 7)}
+                  <span className={styles.chartLabel} style={{ whiteSpace: 'nowrap' }}>
+                    {showDayLabel(i, byDay.length) ? dayLabel(d.date, byDay.length <= 7) : ''}
                   </span>
                 </div>
               ))}
@@ -347,7 +358,17 @@ export function AdminDashboard() {
         </div>
         <BlockState state={pendingState} empty={pending.length === 0} onRetry={reloadPending}>
           <div className={styles.tableWrapper}>
-            <table className={styles.dataTable}>
+            <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+              <colgroup>
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '13%' }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Mã đơn</th>
@@ -411,7 +432,14 @@ export function AdminDashboard() {
         </div>
         <BlockState state={state} empty={(data?.topProducts.length ?? 0) === 0} onRetry={reload}>
           <div className={styles.tableWrapper}>
-            <table className={styles.dataTable}>
+            <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+              <colgroup>
+                <col style={{ width: '8%' }} />
+                <col style={{ width: '40%' }} />
+                <col style={{ width: '18%' }} />
+                <col style={{ width: '15%' }} />
+                <col style={{ width: '19%' }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>#</th>
@@ -447,7 +475,15 @@ export function AdminDashboard() {
         </div>
         <BlockState state={state} empty={(data?.lowStock.length ?? 0) === 0} onRetry={reload}>
           <div className={styles.tableWrapper}>
-            <table className={styles.dataTable}>
+            <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+              <colgroup>
+                <col style={{ width: '32%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '18%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Sản phẩm</th>
@@ -490,6 +526,16 @@ export function AdminDashboard() {
           <p className={styles.subText}>Hiển thị {data?.lowStock.length} / {summary.lowStockCount} dòng tồn sắp hết.</p>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

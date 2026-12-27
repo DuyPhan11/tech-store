@@ -79,7 +79,7 @@ export function AdminReviewsPage() {
           : prev.filter(r => r.id !== updated.id)
       )
       setHidingReview(null)
-      setToast(`Đã ẩn đánh giá #${updated.id} (HIDDEN_BY_ADMIN) và ghi nhật ký kiểm duyệt.`)
+      setToast(`Đã ẩn đánh giá #${updated.id} và ghi nhật ký kiểm duyệt.`)
       setTimeout(() => setToast(''), 4000)
     } catch (err: unknown) {
       setModalError((err as Error)?.message || 'Không thể ẩn đánh giá.')
@@ -90,12 +90,12 @@ export function AdminReviewsPage() {
 
   const statusBadge = (status: AdminReviewStatus) => {
     if (status === 'VISIBLE') {
-      return <span className={`${styles.badge} ${styles.badgeApproved}`}>Đang hiển thị (VISIBLE)</span>
+      return <span className={`${styles.badge} ${styles.badgeApproved}`}>Đang hiển thị</span>
     }
     if (status === 'HIDDEN_BY_OWNER') {
-      return <span className={`${styles.badge} ${styles.badgePending}`}>Khách tự ẩn (HIDDEN_BY_OWNER)</span>
+      return <span className={`${styles.badge} ${styles.badgePending}`}>Khách tự ẩn</span>
     }
-    return <span className={`${styles.badge} ${styles.badgeHidden}`}>Admin đã ẩn (HIDDEN_BY_ADMIN)</span>
+    return <span className={`${styles.badge} ${styles.badgeHidden}`}>Admin đã ẩn</span>
   }
 
   return (
@@ -105,7 +105,7 @@ export function AdminReviewsPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Kiểm duyệt đánh giá khách hàng (Reviews)</h1>
+          <h1>Kiểm duyệt đánh giá khách hàng</h1>
           <p>Xem đánh giá sản phẩm và ẩn mềm các đánh giá vi phạm quy chuẩn cộng đồng (giữ lịch sử & audit log).</p>
         </div>
       </div>
@@ -148,26 +148,45 @@ export function AdminReviewsPage() {
 
       {/* Table */}
       <div className={styles.tableWrapper}>
-        {loading ? (
-          <p style={{ padding: '24px', textAlign: 'center', color: '#6b7280' }}>Đang tải danh sách đánh giá...</p>
-        ) : reviews.length === 0 ? (
-          <p style={{ padding: '24px', textAlign: 'center', color: '#6b7280' }}>Không có đánh giá nào phù hợp.</p>
-        ) : (
-          <table className={styles.dataTable}>
-            <thead>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '9%' }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Sản phẩm</th>
+              <th>Khách hàng</th>
+              <th>Số sao</th>
+              <th>Nội dung bình luận</th>
+              <th>Ngày gửi</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && (
               <tr>
-                <th>ID</th>
-                <th>Sản phẩm</th>
-                <th>Khách hàng</th>
-                <th>Số sao</th>
-                <th>Nội dung bình luận</th>
-                <th>Ngày gửi</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: '#6b7280' }}>
+                  Đang tải danh sách đánh giá...
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {reviews.map(r => (
+            )}
+            {!loading && reviews.length === 0 && (
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: '#6b7280' }}>
+                  Không có đánh giá nào phù hợp.
+                </td>
+              </tr>
+            )}
+            {!loading && reviews.map(r => (
                 <tr key={r.id}>
                   <td>#{r.id}</td>
                   <td style={{ fontWeight: 600 }}>
@@ -208,11 +227,10 @@ export function AdminReviewsPage() {
                       )}
                     </div>
                   </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {/* Modal ẩn đánh giá vi phạm */}

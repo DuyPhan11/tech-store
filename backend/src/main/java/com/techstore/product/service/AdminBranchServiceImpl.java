@@ -2,6 +2,7 @@ package com.techstore.product.service;
 
 import com.techstore.common.audit.AuditLogService;
 import com.techstore.common.exception.BranchHasOpenOrdersException;
+import com.techstore.common.exception.DuplicateResourceException;
 import com.techstore.common.exception.UserManagementConflictException;
 import com.techstore.user.entity.User;
 import com.techstore.user.entity.UserStatus;
@@ -16,6 +17,7 @@ import com.techstore.product.entity.Branch;
 import com.techstore.product.repository.BranchRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,10 +111,14 @@ public class AdminBranchServiceImpl implements AdminBranchService {
 
     @Override
     public AdminBranchResponse createBranch(AdminBranchRequest request) {
+        String normalizedName = request.name().trim();
+        if (branchRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw duplicateName(normalizedName);
+        }
         Branch branch = new Branch();
         apply(branch, request);
         branch.setStatus(ActiveStatus.ACTIVE);
-        Branch saved = branchRepository.saveAndFlush(branch);
+        Branch saved = saveBranchSafely(branch, normalizedName);
         log.info("Admin tạo chi nhánh: id={}, name={}", saved.getId(), saved.getName());
         return toResponse(saved);
     }
@@ -120,10 +126,26 @@ public class AdminBranchServiceImpl implements AdminBranchService {
     @Override
     public AdminBranchResponse updateBranch(Long id, AdminBranchRequest request) {
         Branch branch = lockBranch(id);
+        String normalizedName = request.name().trim();
+        if (branchRepository.existsByNameIgnoreCaseAndIdNot(normalizedName, id)) {
+            throw duplicateName(normalizedName);
+        }
         apply(branch, request);
-        Branch saved = branchRepository.saveAndFlush(branch);
+        Branch saved = saveBranchSafely(branch, normalizedName);
         log.info("Admin cập nhật chi nhánh: id={}", saved.getId());
         return toResponse(saved);
+    }
+
+    private Branch saveBranchSafely(Branch branch, String normalizedName) {
+        try {
+            return branchRepository.saveAndFlush(branch);
+        } catch (DataIntegrityViolationException ex) {
+            throw duplicateName(normalizedName);
+        }
+    }
+
+    private static DuplicateResourceException duplicateName(String name) {
+        return new DuplicateResourceException("Tên chi nhánh đã tồn tại: " + name);
     }
 
     @Override

@@ -12,14 +12,16 @@ let helperModule
 let apiClientModule
 let checkoutApiModule
 let cartModule
+let cartSelectionModule
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
-  ;[helperModule, apiClientModule, checkoutApiModule, cartModule] = await Promise.all([
+  ;[helperModule, apiClientModule, checkoutApiModule, cartModule, cartSelectionModule] = await Promise.all([
     server.ssrLoadModule('/src/features/checkout/couponPreview.ts'),
     server.ssrLoadModule('/src/lib/api/apiClient.ts'),
     server.ssrLoadModule('/src/lib/api/checkoutApi.ts'),
     server.ssrLoadModule('/src/features/cart/CartPage.tsx'),
+    server.ssrLoadModule('/src/features/cart/cartSelection.ts'),
   ])
 })
 
@@ -87,8 +89,35 @@ test('orderDisplayTotal equals the server final amount: free shipping, never neg
   assert.equal(orderDisplayTotal(1000000, -5), 1000000)
 })
 
-test('CartPage no longer hardcodes TECHSTORE10 in its coupon box', () => {
+test('CartPage no longer hardcodes TECHSTORE10 or renders duplicate multiple-address button', () => {
   const { CartPage } = cartModule
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CartPage)))
   assert.doesNotMatch(html, /TECHSTORE10/)
+  assert.doesNotMatch(html, /Thanh toán với nhiều địa chỉ/)
+})
+
+test('cartSelection helpers parse URL IDs, reconcile cart items, and filter checkout subset cleanly', () => {
+  const {
+    parseSelectedCartItemIds,
+    reconcileSelectedIds,
+    filterCheckoutCartItems,
+    selectedCartSubtotal,
+  } = cartSelectionModule
+
+  assert.deepEqual(parseSelectedCartItemIds('12, 15, invalid, 12, -1, 18'), [12, 15, 18])
+  assert.deepEqual(parseSelectedCartItemIds(null), [])
+
+  const items = [
+    { id: 10, productId: 1, productName: 'SP 1', productSku: 'S1', priceVnd: 1000000, quantity: 2, subtotalVnd: 2000000 },
+    { id: 11, productId: 2, productName: 'SP 2', productSku: 'S2', priceVnd: 500000, quantity: 1, subtotalVnd: 500000 },
+    { id: 12, productId: 3, productName: 'SP 3', productSku: 'S3', priceVnd: 3000000, quantity: 1, subtotalVnd: 3000000 },
+  ]
+
+  assert.deepEqual(reconcileSelectedIds([], items, false), [10, 11, 12])
+  assert.deepEqual(reconcileSelectedIds([10, 99, 12], items, true), [10, 12])
+
+  assert.equal(filterCheckoutCartItems(items, null).length, 3)
+  assert.deepEqual(filterCheckoutCartItems(items, [10, 12]).map(i => i.id), [10, 12])
+  assert.equal(selectedCartSubtotal(items, [10, 12]), 5000000)
+  assert.equal(selectedCartSubtotal(items, []), 0)
 })

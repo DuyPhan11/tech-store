@@ -57,6 +57,7 @@ test('adminInventoryApi calls the approved endpoints with query params and bodie
   try {
     await adminInventoryApi.listInventories()
     await adminInventoryApi.listInventories({ branchId: 2, q: '  nova 14 ' })
+    await adminInventoryApi.listInventories({ branchId: 1, categoryId: 3, brandId: 4, q: 'asus' })
     await adminInventoryApi.listInventories({ branchId: null, q: '   ' })
     const branches = await adminInventoryApi.listBranches()
     assert.equal(branches[0].status, 'ACTIVE')
@@ -67,13 +68,14 @@ test('adminInventoryApi calls the approved endpoints with query params and bodie
     assert.deepEqual(mock.calls.map(c => [c.method, c.url]), [
       ['GET', '/api/admin/inventories'],
       ['GET', '/api/admin/inventories?branchId=2&q=nova+14'],
+      ['GET', '/api/admin/inventories?branchId=1&categoryId=3&brandId=4&q=asus'],
       ['GET', '/api/admin/inventories'],
       ['GET', '/api/admin/inventories/branches'],
       ['POST', '/api/admin/inventories/adjust'],
       ['POST', '/api/admin/inventories/transfer'],
     ])
-    assert.deepEqual(mock.calls[4].body, { productId: 1, branchId: 1, type: 'SET', quantity: 0, reason: null })
-    assert.deepEqual(mock.calls[5].body, { productId: 1, fromBranchId: 1, toBranchId: 2, quantity: 3 })
+    assert.deepEqual(mock.calls[5].body, { productId: 1, branchId: 1, type: 'SET', quantity: 0, reason: null })
+    assert.deepEqual(mock.calls[6].body, { productId: 1, fromBranchId: 1, toBranchId: 2, quantity: 3 })
   } finally {
     mock.restore()
   }
@@ -113,9 +115,43 @@ test('AdminInventoryPage starts in a loading state without mock data', () => {
   const { AdminInventoryPage } = pageModule
   const html = renderToStaticMarkup(createElement(AdminInventoryPage))
   assert.match(html, /Quản lý kho hàng &amp; Tồn kho/)
+  assert.match(html, /Lọc theo chi nhánh/)
+  assert.match(html, /Lọc theo danh mục/)
+  assert.match(html, /Lọc theo hãng/)
   assert.match(html, /Điều chuyển kho/)
   assert.match(html, /Điều chỉnh tồn kho/)
   assert.match(html, /Đang tải dữ liệu tồn kho/)
   assert.doesNotMatch(html, /MSI-PRO-16|Cầu Giấy \(Hà Nội\)/)
   assert.match(html, /Vùng nội dung/)
+})
+
+test('InventoryProductPicker renders searchable table with branch stock badge', async () => {
+  const { InventoryProductPicker } = await server.ssrLoadModule('/src/features/admin/inventory/InventoryProductPicker.tsx')
+  const html = renderToStaticMarkup(
+    createElement(InventoryProductPicker, {
+      label: 'Chọn sản phẩm cần chuyển *',
+      products: [
+        {
+          id: 1, name: 'Laptop Nova 14', slug: 'nova-14', sku: 'LAP-NOV-14',
+          categoryId: 2, categoryName: 'Laptop văn phòng', brandId: 3, brandName: 'Nova',
+          price: 15000000, costPrice: 12000000, description: null, specifications: [],
+          status: 'ACTIVE', totalStock: 10, primaryImageUrl: null, images: [],
+          createdAt: '2026-11-22T10:00:00', updatedAt: '2026-11-22T10:00:00',
+        },
+      ],
+      categories: [{ id: 2, name: 'Laptop văn phòng', slug: 'laptop-van-phong' }],
+      brands: [{ id: 3, name: 'Nova', slug: 'nova' }],
+      selectedProductId: '1',
+      onSelectProduct: () => {},
+      branchIdForStock: '1',
+      branchNameForStock: 'Chi nhánh Quận 1',
+      stockMap: new Map([['1:1', 7]]),
+      isTransfer: true,
+    }),
+  )
+  assert.match(html, /Tìm tên sản phẩm hoặc mã SKU/)
+  assert.match(html, /Lọc sản phẩm theo danh mục/)
+  assert.match(html, /Lọc sản phẩm theo hãng/)
+  assert.match(html, /Laptop Nova 14/)
+  assert.match(html, /Tồn kho \(Chi nhánh Quận 1\): 7/)
 })

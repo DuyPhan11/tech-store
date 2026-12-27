@@ -116,35 +116,22 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className={styles.testimonialsSection}>
-        <div className={styles.testimonialCard}>
-          <p className={styles.quoteText}>
-            “Dịch vụ build PC tại Tech Store vượt xa mong đợi của tôi. Máy chạy cực kỳ êm ái, cáp gọn gàng và nhân viên tư vấn rất nhiệt tình. Chắc chắn tôi sẽ tiếp tục ủng hộ!”
-          </p>
-          <div className={styles.authorInfo}>
-            <strong>Trần Quốc Bảo</strong>
-            <span>Nhà sáng tạo nội dung & Kỹ sư phần mềm</span>
-          </div>
-        </div>
-      </section>
-
       {/* Bottom Service Pillars */}
       <section className={styles.pillarsSection}>
         <div className={styles.pillarItem}>
           <div className={styles.pillarIcon}>🎧</div>
-          <h3>Product Support</h3>
-          <p>Hỗ trợ kỹ thuật 24/7 từ chuyên viên nhiều năm kinh nghiệm</p>
+          <h3>Hỗ trợ kỹ thuật tận tâm</h3>
+          <p>Đội ngũ chuyên viên sẵn sàng tư vấn chọn cấu hình và hỗ trợ kỹ thuật nhanh chóng</p>
         </div>
         <div className={styles.pillarItem}>
           <div className={styles.pillarIcon}>👤</div>
-          <h3>Personal Account</h3>
-          <p>Dễ dàng theo dõi đơn hàng, tích điểm đổi quà và quản lý bảo hành</p>
+          <h3>Tài khoản khách hàng</h3>
+          <p>Dễ dàng theo dõi đơn hàng, quản lý sổ địa chỉ, danh sách yêu thích và đánh giá</p>
         </div>
         <div className={styles.pillarItem}>
-          <div className={styles.pillarIcon}>🏷️</div>
-          <h3>Amazing Savings</h3>
-          <p>Chương trình khuyến mãi và ưu đãi trả góp 0% lãi suất diễn ra hàng tuần</p>
+          <div className={styles.pillarIcon}>💳</div>
+          <h3>Thanh toán &amp; Ưu đãi linh hoạt</h3>
+          <p>Miễn phí vận chuyển toàn quốc, hỗ trợ mã giảm giá và thanh toán COD, VNPay, MoMo</p>
         </div>
       </section>
     </div>

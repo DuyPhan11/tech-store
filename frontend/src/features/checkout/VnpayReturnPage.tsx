@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { useAuth } from '../auth/AuthContext'
+import { cartApi } from '../../lib/api/cartApi'
 import { checkoutApi } from '../../lib/api/checkoutApi'
 import styles from './CheckoutSuccessPage.module.css'
 
@@ -40,6 +41,9 @@ export function VnpayReturnPage() {
     checkoutApi
       .confirmVnpayPayment(params)
       .then((response) => {
+        cartApi.getCart()
+          .then(updated => window.dispatchEvent(new CustomEvent('techstore:cart-updated', { detail: updated })))
+          .catch(() => {})
         navigate('/checkout/success', {
           replace: true,
           state: {

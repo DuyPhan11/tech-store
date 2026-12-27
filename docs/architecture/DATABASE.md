@@ -17,6 +17,7 @@
 - `coupon_usages (order_id)`; `(coupon_id, user_id, status)` index hỗ trợ kiểm tra usage ACTIVE với transaction.
 - `reviews (user_id, product_id, order_id)`; ẩn review vẫn chiếm bản ghi.
 - `wishlists (user_id, product_id)`; mỗi người dùng tối đa một bản ghi yêu thích cho mỗi sản phẩm (ADR-033).
+- `branches (name)` (`uq_branches_name`); tên chi nhánh là duy nhất để tránh nhân bản chi nhánh khi seed hoặc tạo trùng tên.
 
 **Migration phải được reviewer đọc kỹ** khi có DROP, TRUNCATE, làm thay đổi dữ liệu hoặc FK.
 
@@ -29,6 +30,7 @@
 | `database/migrations/03_add_vnpay_payment_method.sql` | Mở rộng `payment_method` (`orders`, `payments`) thêm `VNPAY` | ADR-031 |
 | `database/migrations/04_add_momo_payment_method.sql` | Mở rộng `payment_method` (`orders`, `payments`) thêm `MOMO` | ADR-032 |
 | `database/migrations/05_add_wishlists.sql` | Tạo bảng `wishlists` (`user_id`, `product_id`, `UNIQUE(user_id, product_id)`) cho tính năng Sản phẩm yêu thích (UC21) | ADR-033 |
+| `database/migrations/06_add_unique_branch_name.sql` | Thêm `UNIQUE KEY uq_branches_name (name)` trên bảng `branches` chống trùng tên chi nhánh | Bugfix trùng chi nhánh |
 
 ## Entity bổ sung không đổi schema
 - `audit_logs` → entity `com.techstore.common.audit.AuditLog` + `AuditLogService` (UC18, ADR-021). Map đúng các cột hiện có; `user_id` lưu id người thực hiện (không có FK trong schema).

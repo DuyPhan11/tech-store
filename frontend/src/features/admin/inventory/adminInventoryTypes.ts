@@ -9,6 +9,10 @@ export interface InventoryItem {
   productId: number
   productName: string
   sku: string
+  categoryId?: number
+  categoryName?: string
+  brandId?: number
+  brandName?: string
   branchId: number
   branchName: string
   branchStatus: BranchStatus
@@ -46,6 +50,8 @@ export interface InventoryTransferResult {
 
 export interface InventoryListQuery {
   branchId?: number | null
+  categoryId?: number | null
+  brandId?: number | null
   q?: string | null
 }
 
@@ -57,7 +63,7 @@ export function stockLevel(quantity: number, minStockAlert: number): StockLevel 
 }
 
 export const ADJUST_TYPE_LABELS: Record<AdjustType, string> = {
-  INBOUND: 'Nhập kho (INBOUND)',
-  OUTBOUND: 'Xuất kho (OUTBOUND)',
-  SET: 'Đặt lại số lượng (SET)',
+  INBOUND: 'Nhập kho',
+  OUTBOUND: 'Xuất kho',
+  SET: 'Đặt lại số lượng',
 }

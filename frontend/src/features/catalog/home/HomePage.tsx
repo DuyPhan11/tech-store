@@ -791,22 +791,6 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
                       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    className={styles.actionCircleBtn}
-                    title="So sánh sản phẩm"
-                    aria-label="So sánh"
-                    onClick={e => {
-                      e.stopPropagation()
-                      alert('Đã thêm vào danh sách so sánh!')
-                    }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="18" y1="20" x2="18" y2="10" />
-                      <line x1="12" y1="20" x2="12" y2="4" />
-                      <line x1="6" y1="20" x2="6" y2="14" />
-                    </svg>
-                  </button>
                 </div>
 
                 <div className={styles.thumbWrapper}>
@@ -946,22 +930,6 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
                       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    className={styles.actionCircleBtn}
-                    title="So sánh sản phẩm"
-                    aria-label="So sánh"
-                    onClick={e => {
-                      e.stopPropagation()
-                      alert('Đã thêm vào danh sách so sánh!')
-                    }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="18" y1="20" x2="18" y2="10" />
-                      <line x1="12" y1="20" x2="12" y2="4" />
-                      <line x1="6" y1="20" x2="6" y2="14" />
-                    </svg>
-                  </button>
                 </div>
 
                 <div className={styles.thumbWrapper}>
@@ -1079,22 +1047,6 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
                       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    className={styles.actionCircleBtn}
-                    title="So sánh sản phẩm"
-                    aria-label="So sánh"
-                    onClick={e => {
-                      e.stopPropagation()
-                      alert('Đã thêm vào danh sách so sánh!')
-                    }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="18" y1="20" x2="18" y2="10" />
-                      <line x1="12" y1="20" x2="12" y2="4" />
-                      <line x1="6" y1="20" x2="6" y2="14" />
-                    </svg>
-                  </button>
                 </div>
 
                 <div className={styles.thumbWrapper}>
@@ -1177,63 +1129,6 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
           ))}
         </div>
       </section>
-
-      {/* 7. Customer Testimonials */}
-      <section className={styles.testimonialSection} aria-label="Đánh giá từ khách hàng">
-        <div className={styles.testimonialBox}>
-          <div className={styles.quoteMark}>“</div>
-          <p className={styles.testimonialQuote}>
-            Lần đầu mua sắm tại Tech Store và tôi thực sự ấn tượng với trải nghiệm tuyệt vời. Giao hàng nhanh chóng, đóng gói cẩn thận và hiệu năng dàn máy cực kỳ mạnh mẽ. Rất đáng trải nghiệm!
-          </p>
-          <div className={styles.testimonialAuthor}>Hoàng Long — Khách hàng thân thiết</div>
-          <div className={styles.carouselDots}>
-            <span className={styles.activeDot} />
-            <span className={styles.dot} />
-            <span className={styles.dot} />
-            <span className={styles.dot} />
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Service Pillars */}
-      <section className={styles.pillarsSection}>
-        <div className={styles.pillarItem}>
-          <div className={styles.pillarIcon}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            </svg>
-          </div>
-          <h3>Hỗ trợ kỹ thuật 24/7</h3>
-          <p>Bảo hành tận nơi lên đến 3 năm giúp bạn hoàn toàn an tâm sử dụng.</p>
-        </div>
-
-        <div className={styles.pillarItem}>
-          <div className={styles.pillarIcon}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </div>
-          <h3>Tài khoản thành viên ưu đãi</h3>
-          <p>Nhận chiết khấu độc quyền, miễn phí giao hàng và chuyên viên chăm sóc riêng.</p>
-        </div>
-
-        <div className={styles.pillarItem}>
-          <div className={styles.pillarIcon}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="12" y1="1" x2="12" y2="23" />
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-            </svg>
-          </div>
-          <h3>Tiết kiệm vượt trội</h3>
-          <p>Ưu đãi giảm giá lên đến 70%, cam kết mức giá cạnh tranh nhất thị trường.</p>
-        </div>
-      </section>
-
-      {/* Sample Disclosure Note */}
-      <footer className={styles.disclosureFooter}>
-        <p className={styles.note}>Sản phẩm, hình ảnh và giá trên trang dùng để minh họa.</p>
-      </footer>
     </div>
   )
 }

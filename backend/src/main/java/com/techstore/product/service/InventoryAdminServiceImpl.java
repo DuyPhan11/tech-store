@@ -60,9 +60,9 @@ public class InventoryAdminServiceImpl implements InventoryAdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<InventoryItemResponse> listInventories(Long branchId, String keyword) {
+    public List<InventoryItemResponse> listInventories(Long branchId, Long categoryId, Long brandId, String keyword) {
         String pattern = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim().toLowerCase() + "%";
-        return inventoryRepository.searchForAdmin(branchId, pattern).stream()
+        return inventoryRepository.searchForAdmin(branchId, categoryId, brandId, pattern).stream()
                 .map(InventoryItemResponse::of)
                 .toList();
     }

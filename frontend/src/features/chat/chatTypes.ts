@@ -17,6 +17,7 @@ export interface ChatResponse {
   reply: string
   suggestedProducts: ChatProductSuggestion[]
   usedAi: boolean
+  quickReplies?: string[]
 }
 
 export interface ChatUiMessage {
@@ -24,4 +25,6 @@ export interface ChatUiMessage {
   role: 'user' | 'model'
   text: string
   suggestedProducts?: ChatProductSuggestion[]
+  usedAi?: boolean
+  quickReplies?: string[]
 }

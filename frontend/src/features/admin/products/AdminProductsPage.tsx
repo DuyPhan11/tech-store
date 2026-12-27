@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from '
 import { adminProductApi } from '../../../lib/api/adminProductApi'
 import { catalogApi } from '../../../lib/api/catalogApi'
 import { ApiError } from '../../../lib/api/apiClient'
-import type { PublicBrand, PublicCategory } from '../../catalog/list/catalogTypes'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
+import { ADMIN_PRICE_PRESETS, formatPriceDigits, parsePriceDigits } from '../../../components/ui/priceFormat'
+import { expandCategoryFilterIds, type PublicBrand, type PublicCategory } from '../../catalog/list/catalogTypes'
 import { SLUG_PATTERN, toSlug } from '../catalog/adminCatalogTypes'
 import {
   MAX_PRODUCT_IMAGES,
@@ -69,6 +71,7 @@ export function AdminProductsPage() {
 
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('ALL')
+  const [brandFilter, setBrandFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
 
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -84,6 +87,7 @@ export function AdminProductsPage() {
 
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -115,12 +119,18 @@ export function AdminProductsPage() {
     setReloadKey(k => k + 1)
   }
 
+  const matchedCategoryIds = useMemo(
+    () => expandCategoryFilterIds(categoryFilter, categories),
+    [categoryFilter, categories],
+  )
+
   const filteredProducts = products.filter(p => {
-    const keyword = search.toLowerCase()
-    const matchSearch = p.name.toLowerCase().includes(keyword) || p.sku.toLowerCase().includes(keyword)
-    const matchCat = categoryFilter === 'ALL' || String(p.categoryId) === categoryFilter
+    const keyword = search.trim().toLowerCase()
+    const matchSearch = !keyword || p.name.toLowerCase().includes(keyword) || p.sku.toLowerCase().includes(keyword)
+    const matchCat = matchedCategoryIds === null || matchedCategoryIds.has(p.categoryId)
+    const matchBrand = brandFilter === 'ALL' || String(p.brandId) === brandFilter
     const matchStatus = statusFilter === 'ALL' || p.status === statusFilter
-    return matchSearch && matchCat && matchStatus
+    return matchSearch && matchCat && matchBrand && matchStatus
   })
 
   /** Chỉ chọn được danh mục/hãng ACTIVE; khi sửa vẫn hiển thị lựa chọn hiện tại nếu nó đã bị vô hiệu hóa. */
@@ -327,19 +337,31 @@ export function AdminProductsPage() {
     }
   }
 
-  const handleToggleStatus = async (product: AdminProduct) => {
+  const handleToggleStatus = (product: AdminProduct) => {
     const nextStatus: ProductStatus = product.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
-    setPendingStatusId(product.id)
-    setPageError('')
-    try {
-      const saved = await adminProductApi.updateStatus(product.id, nextStatus)
-      setProducts(prev => prev.map(p => (p.id === saved.id ? { ...p, status: saved.status, updatedAt: saved.updatedAt } : p)))
-      setToast('Đã cập nhật trạng thái sản phẩm!')
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingStatusId(null)
-    }
+    const isHiding = nextStatus === 'INACTIVE'
+    setConfirmState({
+      title: isHiding ? 'Xác nhận tạm ẩn sản phẩm' : 'Xác nhận kích hoạt sản phẩm',
+      message: isHiding
+        ? `Bạn có chắc chắn muốn tạm ẩn sản phẩm "${product.name}" khỏi cửa hàng không?`
+        : `Bạn có chắc chắn muốn kích hoạt bán lại sản phẩm "${product.name}" không?`,
+      confirmLabel: isHiding ? 'Tạm ẩn' : 'Kích hoạt',
+      tone: isHiding ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setPendingStatusId(product.id)
+        setPageError('')
+        try {
+          const saved = await adminProductApi.updateStatus(product.id, nextStatus)
+          setProducts(prev => prev.map(p => (p.id === saved.id ? { ...p, status: saved.status, updatedAt: saved.updatedAt } : p)))
+          setToast('Đã cập nhật trạng thái sản phẩm!')
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingStatusId(null)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   const isReady = loadState.status === 'ready'
@@ -351,7 +373,7 @@ export function AdminProductsPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý sản phẩm (Products)</h1>
+          <h1>Quản lý sản phẩm</h1>
           <p>Quản lý toàn bộ danh mục sản phẩm, cấu hình giá bán, hình ảnh và trạng thái hiển thị.</p>
         </div>
         <div className={styles.headerActions}>
@@ -388,23 +410,36 @@ export function AdminProductsPage() {
           </select>
 
           <select
+            value={brandFilter}
+            onChange={e => setBrandFilter(e.target.value)}
+            className={styles.selectInput}
+            aria-label="Lọc theo hãng"
+          >
+            <option value="ALL">Tất cả hãng</option>
+            {brands.map(b => (
+              <option key={b.id} value={String(b.id)}>{b.name}</option>
+            ))}
+          </select>
+
+          <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
             className={styles.selectInput}
             aria-label="Lọc theo trạng thái"
           >
             <option value="ALL">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang kinh doanh (ACTIVE)</option>
-            <option value="INACTIVE">Tạm ẩn (INACTIVE)</option>
+            <option value="ACTIVE">Đang kinh doanh</option>
+            <option value="INACTIVE">Tạm ẩn</option>
           </select>
 
-          {(search || categoryFilter !== 'ALL' || statusFilter !== 'ALL') && (
+          {(search || categoryFilter !== 'ALL' || brandFilter !== 'ALL' || statusFilter !== 'ALL') && (
             <button
               type="button"
               className={styles.actionBtn}
               onClick={() => {
                 setSearch('')
                 setCategoryFilter('ALL')
+                setBrandFilter('ALL')
                 setStatusFilter('ALL')
               }}
             >
@@ -427,7 +462,17 @@ export function AdminProductsPage() {
 
       {/* Products Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '25%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '11%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Sản phẩm</th>
@@ -615,32 +660,40 @@ export function AdminProductsPage() {
                 </div>
 
                 <div className={styles.formRowTwo}>
-                  <div className={styles.formGroup}>
-                    <label htmlFor="p-price">Giá bán (VND) *</label>
-                    <input
-                      id="p-price"
-                      type="number"
-                      min={0}
-                      required
-                      value={form.price}
-                      onChange={e => setForm(prev => ({ ...prev, price: e.target.value }))}
-                      aria-invalid={fieldErrors.price ? true : undefined}
-                    />
-                    {fieldErrors.price && <span className={styles.fieldError}>{fieldErrors.price}</span>}
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label htmlFor="p-cost">Giá vốn (VND) *</label>
-                    <input
-                      id="p-cost"
-                      type="number"
-                      min={0}
-                      required
-                      value={form.costPrice}
-                      onChange={e => setForm(prev => ({ ...prev, costPrice: e.target.value }))}
-                      aria-invalid={fieldErrors.costPrice ? true : undefined}
-                    />
-                    {fieldErrors.costPrice && <span className={styles.fieldError}>{fieldErrors.costPrice}</span>}
-                  </div>
+                  {([
+                    ['p-price', 'Giá bán (VND) *', 'price', 'Chọn nhanh giá bán', 'ví dụ: 15.000.000'],
+                    ['p-cost', 'Giá vốn (VND) *', 'costPrice', 'Chọn nhanh giá vốn', 'ví dụ: 12.000.000'],
+                  ] as const).map(([id, label, field, selectAria, placeholder]) => (
+                    <div key={id} className={styles.formGroup}>
+                      <label htmlFor={id}>{label}</label>
+                      <div className={styles.priceComboRow}>
+                        <input
+                          id={id}
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          placeholder={placeholder}
+                          value={formatPriceDigits(form[field])}
+                          onChange={e => setForm(prev => ({ ...prev, [field]: parsePriceDigits(e.target.value) }))}
+                          aria-invalid={fieldErrors[field] ? true : undefined}
+                        />
+                        <select
+                          aria-label={selectAria}
+                          value={ADMIN_PRICE_PRESETS.some(p => p.value === form[field]) ? form[field] : ''}
+                          onChange={e => {
+                            if (e.target.value) setForm(prev => ({ ...prev, [field]: e.target.value }))
+                          }}
+                          className={styles.priceQuickSelect}
+                        >
+                          <option value="">Chọn nhanh</option>
+                          {ADMIN_PRICE_PRESETS.map(p => (
+                            <option key={p.value} value={p.value}>{p.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      {fieldErrors[field] && <span className={styles.fieldError}>{fieldErrors[field]}</span>}
+                    </div>
+                  ))}
                 </div>
 
                 <div className={styles.formGroup}>
@@ -789,6 +842,16 @@ export function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

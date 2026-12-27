@@ -10,14 +10,16 @@ let apiClientModule
 let checkoutApiModule
 let checkoutPageModule
 let successPageModule
+let buyNowLookupModule
 
 before(async () => {
   server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
-  ;[apiClientModule, checkoutApiModule, checkoutPageModule, successPageModule] = await Promise.all([
+  ;[apiClientModule, checkoutApiModule, checkoutPageModule, successPageModule, buyNowLookupModule] = await Promise.all([
     server.ssrLoadModule('/src/lib/api/apiClient.ts'),
     server.ssrLoadModule('/src/lib/api/checkoutApi.ts'),
     server.ssrLoadModule('/src/features/checkout/CheckoutPage.tsx'),
     server.ssrLoadModule('/src/features/checkout/CheckoutSuccessPage.tsx'),
+    server.ssrLoadModule('/src/features/checkout/buyNowLookup.ts'),
   ])
 })
 
@@ -270,4 +272,106 @@ test('checkoutApi MOMO create/confirm sends POST to /payments/momo/*', async () 
   } finally {
     globalThis.fetch = original
   }
+})
+
+test('resolveBuyNowItem finds product via slug when location.state is lost after login', async () => {
+  const { resolveBuyNowItem } = buyNowLookupModule
+  let catalogCalled = false
+  const item = await resolveBuyNowItem({
+    stateProduct: null,
+    slugParam: 'san-pham-46',
+    productIdParam: '46',
+    quantity: 2,
+    fetchBySlug: async slug => {
+      assert.equal(slug, 'san-pham-46')
+      return {
+        id: '46',
+        slug: 'san-pham-46',
+        sku: 'SKU-46',
+        name: 'Sản phẩm trang sau',
+        categoryId: 'laptop',
+        brandId: 'asus',
+        priceVnd: 15990000,
+        status: 'ACTIVE',
+        image: '/img/46.jpg',
+        images: [],
+        specification: '',
+        specifications: [],
+        description: '',
+        inStock: true,
+        maxBranchQuantity: 5,
+      }
+    },
+    fetchCatalogPage: async () => {
+      catalogCalled = true
+      return { products: [], total: 0, page: 1 }
+    },
+  })
+
+  assert.equal(catalogCalled, false)
+  assert.deepEqual(item, {
+    id: '46',
+    productId: 46,
+    name: 'Sản phẩm trang sau',
+    image: '/img/46.jpg',
+    priceVnd: 15990000,
+    quantity: 2,
+    sku: 'SKU-46',
+  })
+})
+
+test('resolveBuyNowItem scans beyond page 1 to find productId when slug is absent', async () => {
+  const { resolveBuyNowItem } = buyNowLookupModule
+  const requestedPages = []
+  const item = await resolveBuyNowItem({
+    stateProduct: null,
+    slugParam: null,
+    productIdParam: '46',
+    quantity: 1,
+    fetchBySlug: async () => {
+      throw new Error('should not be called')
+    },
+    fetchCatalogPage: async query => {
+      requestedPages.push({ page: query.page, size: query.size })
+      if (query.page === 1) {
+        return {
+          total: 52,
+          page: 1,
+          products: Array.from({ length: 48 }, (_, idx) => ({
+            id: String(idx + 100),
+            name: `SP ${idx}`,
+            slug: `sp-${idx}`,
+            categoryId: 'laptop',
+            brandId: 'asus',
+            priceVnd: 1000000,
+            image: '',
+            specification: '',
+          })),
+        }
+      }
+      return {
+        total: 52,
+        page: 2,
+        products: [
+          {
+            id: '46',
+            name: 'Sản phẩm 46',
+            slug: 'san-pham-46',
+            categoryId: 'laptop',
+            brandId: 'asus',
+            priceVnd: 20990000,
+            image: '/img/46.jpg',
+            specification: '',
+          },
+        ],
+      }
+    },
+  })
+
+  assert.deepEqual(requestedPages, [
+    { page: 1, size: 48 },
+    { page: 2, size: 48 },
+  ])
+  assert.equal(item?.productId, 46)
+  assert.equal(item?.name, 'Sản phẩm 46')
 })
