@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { Button } from '../../components/ui/Button'
@@ -15,7 +15,12 @@ import type { AddressItem, AddressPayload, UserProfile } from './accountTypes'
 import type { OrderResponse } from '../orders/orderTypes'
 import type { ReviewResponse } from '../reviews/reviewTypes'
 import { recoverAfterCancelFailure } from './cancelOrderRecovery'
+import { extractPendingReviewItems, isOrderItemReviewed, type PendingReviewItem } from './pendingReviews'
 import styles from './UserAccountPage.module.css'
+
+type ReviewModalTarget =
+  | { mode: 'create'; item: PendingReviewItem }
+  | { mode: 'edit'; review: ReviewResponse }
 
 type TabType =
   | 'dashboard'
@@ -45,8 +50,8 @@ export function UserAccountPage() {
   const tabParam = new URLSearchParams(location.search).get('tab')
   const initialTab: TabType = location.pathname.includes('/orders')
     ? 'orders'
-    : tabParam === 'wishlist'
-      ? 'wishlist'
+    : tabParam === 'wishlist' || tabParam === 'reviews' || tabParam === 'orders'
+      ? tabParam
       : 'dashboard'
   const [activeTab, setActiveTab] = useState<TabType>(initialTab)
   const [orders, setOrders] = useState<OrderResponse[]>([])
@@ -54,6 +59,7 @@ export function UserAccountPage() {
   const [ordersPage, setOrdersPage] = useState(1)
   const [wishlistPage, setWishlistPage] = useState(1)
   const [reviewsPage, setReviewsPage] = useState(1)
+  const [pendingReviewsPage, setPendingReviewsPage] = useState(1)
 
   // State cho Modal chi tiết đơn hàng
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null)
@@ -100,6 +106,77 @@ export function UserAccountPage() {
   // My Reviews State (UC09)
   const [myReviews, setMyReviews] = useState<ReviewResponse[]>([])
   const [loadingReviews, setLoadingReviews] = useState(false)
+  const [reviewModal, setReviewModal] = useState<ReviewModalTarget | null>(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewFormError, setReviewFormError] = useState('')
+  const [reviewSubmitting, setReviewSubmitting] = useState(false)
+
+  const pendingReviewItems = useMemo(
+    () => extractPendingReviewItems(orders, myReviews),
+    [orders, myReviews],
+  )
+
+  const navigateToProduct = (slug?: string | null, sku?: string) => {
+    setIsDetailModalOpen(false)
+    setReviewModal(null)
+    if (slug) {
+      navigate(`/products/${slug}`)
+    } else if (sku) {
+      navigate(`/products?q=${encodeURIComponent(sku)}`)
+    } else {
+      navigate('/products')
+    }
+  }
+
+  const openCreateReviewModal = (item: PendingReviewItem) => {
+    setReviewModal({ mode: 'create', item })
+    setReviewRating(5)
+    setReviewComment('')
+    setReviewFormError('')
+  }
+
+  const openEditReviewModal = (review: ReviewResponse) => {
+    setReviewModal({ mode: 'edit', review })
+    setReviewRating(review.rating)
+    setReviewComment(review.comment)
+    setReviewFormError('')
+  }
+
+  const handleSaveReviewModal = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!reviewModal || reviewSubmitting) return
+    const trimmed = reviewComment.trim()
+    if (!trimmed) {
+      setReviewFormError('Vui lòng nhập nội dung nhận xét sản phẩm.')
+      return
+    }
+    setReviewSubmitting(true)
+    setReviewFormError('')
+    try {
+      if (reviewModal.mode === 'create') {
+        await reviewApi.createReview({
+          productId: reviewModal.item.productId,
+          orderId: reviewModal.item.orderId,
+          rating: reviewRating,
+          comment: trimmed,
+        })
+        showToastSuccess('Cảm ơn bạn đã gửi đánh giá sản phẩm!')
+      } else {
+        await reviewApi.updateReview(reviewModal.review.id, {
+          rating: reviewRating,
+          comment: trimmed,
+        })
+        showToastSuccess('Đã cập nhật đánh giá sản phẩm!')
+      }
+      setReviewModal(null)
+      await fetchMyReviews()
+    } catch (err: unknown) {
+      setReviewFormError((err as Error)?.message || 'Không thể lưu đánh giá. Vui lòng thử lại.')
+    } finally {
+      setReviewSubmitting(false)
+    }
+  }
 
   // Load profile and addresses from API
   const fetchProfileAndAddresses = async () => {
@@ -1161,6 +1238,75 @@ export function UserAccountPage() {
           {/* TAB 9: REVIEWS */}
           {activeTab === 'reviews' && (
             <div className={styles.tabPane}>
+              <div className={styles.sectionBlock} style={{ marginBottom: '20px' }}>
+                <div className={styles.sectionHeader}>
+                  <h2 className={styles.sectionTitle}>Sản phẩm chờ đánh giá ({pendingReviewItems.length})</h2>
+                </div>
+                {loadingOrders || loadingReviews ? (
+                  <p className={styles.infoMuted}>Đang kiểm tra đơn hàng đã hoàn thành...</p>
+                ) : pendingReviewItems.length === 0 ? (
+                  <p className={styles.infoMuted}>Bạn đã đánh giá tất cả sản phẩm từ các đơn hàng hoàn thành.</p>
+                ) : (
+                  <>
+                    <div className={styles.pendingReviewCardList}>
+                      {pendingReviewItems
+                        .slice(
+                          (Math.min(pendingReviewsPage, Math.max(1, Math.ceil(pendingReviewItems.length / ORDERS_PAGE_SIZE))) - 1) * ORDERS_PAGE_SIZE,
+                          Math.min(pendingReviewsPage, Math.max(1, Math.ceil(pendingReviewItems.length / ORDERS_PAGE_SIZE))) * ORDERS_PAGE_SIZE
+                        )
+                        .map(item => (
+                        <div key={`${item.orderId}:${item.productId}`} className={styles.pendingReviewCard}>
+                          <div className={styles.pendingReviewProduct}>
+                            {item.productImage && (
+                              <img src={item.productImage} alt={item.productName} className={styles.detailItemThumb} />
+                            )}
+                            <div className={styles.pendingReviewMeta}>
+                              <button
+                                type="button"
+                                className={styles.actionLink}
+                                onClick={() => navigateToProduct(item.productSlug, item.productSku)}
+                                style={{ textAlign: 'left', textDecoration: 'none', padding: 0 }}
+                              >
+                                <span className={styles.reviewCommentWrap}>{item.productName}</span>
+                              </button>
+                              <span className={styles.infoMuted} style={{ fontSize: '12px' }}>
+                                Đơn #{item.orderCode} · Hoàn thành {formatDate(item.completedAt)}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className={styles.detailOrderBtn}
+                            onClick={() => openCreateReviewModal(item)}
+                          >
+                            Viết đánh giá
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {pendingReviewItems.length > ORDERS_PAGE_SIZE && (() => {
+                      const totalPages = Math.ceil(pendingReviewItems.length / ORDERS_PAGE_SIZE)
+                      const currentPage = Math.min(pendingReviewsPage, totalPages)
+                      const startIdx = (currentPage - 1) * ORDERS_PAGE_SIZE + 1
+                      const endIdx = Math.min(currentPage * ORDERS_PAGE_SIZE, pendingReviewItems.length)
+                      return (
+                        <div className={styles.paginationBar} aria-label="Phân trang chờ đánh giá">
+                          <span className={styles.pageInfo}>
+                            Hiển thị {startIdx}–{endIdx} / {pendingReviewItems.length} sản phẩm chờ đánh giá
+                          </span>
+                          <Pagination
+                            page={currentPage}
+                            pages={totalPages}
+                            onChange={setPendingReviewsPage}
+                          />
+                        </div>
+                      )
+                    })()}
+                  </>
+                )}
+              </div>
+
               <div className={styles.sectionBlock}>
                 <div className={styles.sectionHeader}>
                   <h2 className={styles.sectionTitle}>Đánh giá sản phẩm của tôi ({myReviews.length})</h2>
@@ -1173,12 +1319,12 @@ export function UserAccountPage() {
                   <>
                     <table className={`${styles.orderTable} ${styles.ordersFixedTable}`}>
                       <colgroup>
-                        <col style={{ width: '210px' }} />
-                        <col style={{ width: '172px' }} />
-                        <col style={{ width: '78px' }} />
+                        <col style={{ width: '200px' }} />
+                        <col style={{ width: '160px' }} />
+                        <col style={{ width: '74px' }} />
                         <col />
-                        <col style={{ width: '132px' }} />
-                        <col style={{ width: '115px' }} />
+                        <col style={{ width: '124px' }} />
+                        <col style={{ width: '152px' }} />
                       </colgroup>
                       <thead>
                         <tr>
@@ -1202,7 +1348,7 @@ export function UserAccountPage() {
                               <button
                                 type="button"
                                 className={styles.actionLink}
-                                onClick={() => navigate(`/products/${rev.productSlug}`)}
+                                onClick={() => navigateToProduct(rev.productSlug)}
                                 title={rev.productName}
                                 style={{ maxWidth: '100%', display: 'block', textAlign: 'left', textDecoration: 'none' }}
                               >
@@ -1231,31 +1377,40 @@ export function UserAccountPage() {
                             </td>
                             <td>
                               {rev.status === 'VISIBLE' && (
-                                <button
-                                  type="button"
-                                  className={styles.cancelOrderBtn}
-                                  onClick={() => {
-                                    setConfirmState({
-                                      title: 'Xác nhận ẩn đánh giá',
-                                      message: `Bạn có chắc chắn muốn ẩn đánh giá cho sản phẩm "${rev.productName}" không? Đánh giá sẽ không còn hiển thị công khai trên trang sản phẩm.`,
-                                      confirmLabel: 'Ẩn đánh giá',
-                                      tone: 'danger',
-                                      onConfirm: async () => {
-                                        try {
-                                          await reviewApi.hideReview(rev.id)
-                                          showToastSuccess('Đã ẩn đánh giá thành công.')
-                                          await fetchMyReviews()
-                                        } catch (err: unknown) {
-                                          showToastError((err as Error)?.message || 'Không thể ẩn đánh giá.')
-                                        } finally {
-                                          setConfirmState(null)
-                                        }
-                                      },
-                                    })
-                                  }}
-                                >
-                                  Ẩn đánh giá
-                                </button>
+                                <div className={styles.reviewActionsGroup}>
+                                  <button
+                                    type="button"
+                                    className={styles.detailOrderBtn}
+                                    onClick={() => openEditReviewModal(rev)}
+                                  >
+                                    Sửa
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={styles.cancelOrderBtn}
+                                    onClick={() => {
+                                      setConfirmState({
+                                        title: 'Xác nhận ẩn đánh giá',
+                                        message: `Bạn có chắc chắn muốn ẩn đánh giá cho sản phẩm "${rev.productName}" không? Đánh giá sẽ không còn hiển thị công khai trên trang sản phẩm.`,
+                                        confirmLabel: 'Ẩn đánh giá',
+                                        tone: 'danger',
+                                        onConfirm: async () => {
+                                          try {
+                                            await reviewApi.hideReview(rev.id)
+                                            showToastSuccess('Đã ẩn đánh giá thành công.')
+                                            await fetchMyReviews()
+                                          } catch (err: unknown) {
+                                            showToastError((err as Error)?.message || 'Không thể ẩn đánh giá.')
+                                          } finally {
+                                            setConfirmState(null)
+                                          }
+                                        },
+                                      })
+                                    }}
+                                  >
+                                    Ẩn
+                                  </button>
+                                </div>
                               )}
                           </td>
                         </tr>
@@ -1455,7 +1610,7 @@ export function UserAccountPage() {
                 <p className={styles.infoText}><strong>Ngày đặt:</strong> {formatDate(selectedOrder.createdAt)}</p>
                 <p className={styles.infoText}>
                   <strong>Phương thức:</strong>{' '}
-                  {selectedOrder.paymentMethod === 'COD' ? 'Tiền mặt khi nhận hàng (COD)' : 'Thanh toán trực tuyến (Online Mock)'}
+                  {paymentMethodLabel(selectedOrder.paymentMethod)}
                 </p>
                 <p className={styles.infoText}>
                   <strong>Thanh toán:</strong> {selectedOrder.paymentStatusLabel}
@@ -1485,22 +1640,59 @@ export function UserAccountPage() {
                 </tr>
               </thead>
               <tbody>
-                {selectedOrder.items && selectedOrder.items.map(item => (
-                  <tr key={item.id}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        {item.productImage && (
-                          <img src={item.productImage} alt={item.productName} className={styles.detailItemThumb} />
+                {selectedOrder.items && selectedOrder.items.map(item => {
+                  const alreadyReviewed = selectedOrder.status === 'COMPLETED'
+                    ? isOrderItemReviewed(selectedOrder.id, item.productId, myReviews)
+                    : false
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        <button
+                          type="button"
+                          className={styles.detailItemLink}
+                          onClick={() => navigateToProduct(item.productSlug, item.productSku)}
+                          title="Xem trang chi tiết sản phẩm"
+                        >
+                          {item.productImage && (
+                            <img src={item.productImage} alt={item.productName} className={styles.detailItemThumb} />
+                          )}
+                          <span>{item.productName}</span>
+                        </button>
+                        {selectedOrder.status === 'COMPLETED' && (
+                          <div className={styles.inlineReviewRow}>
+                            {alreadyReviewed ? (
+                              <span className={styles.infoMuted} style={{ fontSize: '12px' }}>✓ Đã đánh giá</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className={styles.inlineReviewLink}
+                                onClick={() => {
+                                  setIsDetailModalOpen(false)
+                                  openCreateReviewModal({
+                                    orderId: selectedOrder.id,
+                                    orderCode: selectedOrder.orderCode,
+                                    completedAt: selectedOrder.updatedAt || selectedOrder.createdAt,
+                                    productId: item.productId,
+                                    productName: item.productName,
+                                    productSlug: item.productSlug,
+                                    productSku: item.productSku,
+                                    productImage: item.productImage,
+                                  })
+                                }}
+                              >
+                                Viết đánh giá sản phẩm
+                              </button>
+                            )}
+                          </div>
                         )}
-                        <span>{item.productName}</span>
-                      </div>
-                    </td>
-                    <td>{item.productSku}</td>
-                    <td>{currency.format(item.unitPrice)}</td>
-                    <td>{item.quantity}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{currency.format(item.subtotalAmount)}</td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>{item.productSku}</td>
+                      <td>{currency.format(item.unitPrice)}</td>
+                      <td>{item.quantity}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{currency.format(item.subtotalAmount)}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
 
@@ -1596,6 +1788,96 @@ export function UserAccountPage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Viết / Sửa đánh giá trực tiếp tại trang Tài khoản */}
+      {reviewModal && (
+        <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
+          <div className={styles.modalContent}>
+            <div className={styles.modalHeader}>
+              <h2 id="review-modal-title" className={styles.modalTitle}>
+                {reviewModal.mode === 'create' ? 'Viết đánh giá sản phẩm' : 'Chỉnh sửa đánh giá'}
+              </h2>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                onClick={() => !reviewSubmitting && setReviewModal(null)}
+                aria-label="Đóng"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveReviewModal}>
+              <div style={{ marginBottom: '14px' }}>
+                <p className={styles.infoText} style={{ fontWeight: 600, marginBottom: '4px' }}>
+                  {reviewModal.mode === 'create' ? reviewModal.item.productName : reviewModal.review.productName}
+                </p>
+                <p className={styles.infoMuted} style={{ fontSize: '12px' }}>
+                  Đơn hàng #{reviewModal.mode === 'create' ? reviewModal.item.orderCode : reviewModal.review.orderCode}
+                </p>
+              </div>
+
+              {reviewFormError && (
+                <div className={styles.cancelledNotice} role="alert" style={{ marginTop: 0, marginBottom: '14px' }}>
+                  {reviewFormError}
+                </div>
+              )}
+
+              <div className={styles.formRow}>
+                <label>Số sao đánh giá *</label>
+                <div className={styles.starPicker} role="radiogroup" aria-label="Chọn số sao">
+                  {[1, 2, 3, 4, 5].map(star => (
+                    <button
+                      key={star}
+                      type="button"
+                      className={`${styles.starPickerBtn} ${star <= reviewRating ? styles.starPickerBtnActive : ''}`}
+                      onClick={() => setReviewRating(star)}
+                      aria-label={`${star} sao`}
+                    >
+                      {star} ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className={styles.formRow}>
+                <label htmlFor="account-review-comment">Nhận xét của bạn *</label>
+                <textarea
+                  id="account-review-comment"
+                  className={styles.cancelTextarea}
+                  maxLength={2000}
+                  value={reviewComment}
+                  onChange={e => setReviewComment(e.target.value)}
+                  placeholder="Chia sẻ trải nghiệm thực tế của bạn về sản phẩm..."
+                  required
+                />
+              </div>
+
+              <div className={styles.modalActions} style={{ marginTop: '20px' }}>
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  onClick={() => setReviewModal(null)}
+                  disabled={reviewSubmitting}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className={styles.saveBtnPill}
+                  disabled={reviewSubmitting}
+                >
+                  {reviewSubmitting
+                    ? 'Đang gửi...'
+                    : reviewModal.mode === 'create'
+                      ? 'Gửi đánh giá'
+                      : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

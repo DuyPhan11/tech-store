@@ -683,6 +683,110 @@
   object-fit: cover;
   border-radius: 4px;
   border: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.detailItemLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: #111827;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.detailItemLink:hover {
+  color: var(--ts-color-primary);
+  text-decoration: underline;
+}
+
+.inlineReviewRow {
+  margin-top: 4px;
+  padding-left: 60px;
+}
+
+.inlineReviewLink {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ts-color-primary);
+  cursor: pointer;
+}
+
+.inlineReviewLink:hover {
+  text-decoration: underline;
+}
+
+.pendingReviewCardList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pendingReviewCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.pendingReviewProduct {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pendingReviewMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.reviewActionsGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.starPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.starPickerBtn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.starPickerBtnActive {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #d97706;
 }
 
 .detailSummaryBox {

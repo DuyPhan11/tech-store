@@ -656,6 +656,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .formGroup label {
@@ -671,6 +672,9 @@
   font-size: 13px;
   color: #0f172a;
   background: #ffffff;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .formGroup input:focus, .formGroup select:focus, .formGroup textarea:focus {
@@ -681,24 +685,28 @@
 
 .formRowTwo {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.priceComboRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+@media (max-width: 640px) {
+  .formRowTwo {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.priceComboRow input {
-  flex: 1;
+.priceComboRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
   min-width: 0;
 }
 
 .priceQuickSelect {
-  flex-shrink: 0;
-  width: 120px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* Toast Message */

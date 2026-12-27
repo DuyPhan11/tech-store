@@ -6,6 +6,7 @@ public class OrderItemDto {
     private Long id;
     private Long productId;
     private String productName;
+    private String productSlug;
     private String productSku;
     private String productImage;
     private BigDecimal unitPrice;
@@ -17,9 +18,15 @@ public class OrderItemDto {
 
     public OrderItemDto(Long id, Long productId, String productName, String productSku,
                         String productImage, BigDecimal unitPrice, int quantity, BigDecimal subtotalAmount) {
+        this(id, productId, productName, null, productSku, productImage, unitPrice, quantity, subtotalAmount);
+    }
+
+    public OrderItemDto(Long id, Long productId, String productName, String productSlug, String productSku,
+                        String productImage, BigDecimal unitPrice, int quantity, BigDecimal subtotalAmount) {
         this.id = id;
         this.productId = productId;
         this.productName = productName;
+        this.productSlug = productSlug;
         this.productSku = productSku;
         this.productImage = productImage;
         this.unitPrice = unitPrice;
@@ -49,6 +56,14 @@ public class OrderItemDto {
 
     public void setProductName(String productName) {
         this.productName = productName;
+    }
+
+    public String getProductSlug() {
+        return productSlug;
+    }
+
+    public void setProductSlug(String productSlug) {
+        this.productSlug = productSlug;
     }
 
     public String getProductSku() {

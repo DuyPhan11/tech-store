@@ -562,7 +562,7 @@ export function AdminProductsPage() {
       {isModalOpen && (
         <div className={styles.modalOverlay} onClick={closeModal}>
           <div
-            className={styles.modalWindow}
+            className={`${styles.modalWindow} ${styles.modalWindowWide}`}
             onClick={e => e.stopPropagation()}
             role="dialog"
             aria-modal="true"

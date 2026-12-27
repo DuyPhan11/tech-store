@@ -1,6 +1,6 @@
 export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED'
 
-export type PaymentMethod = 'COD' | 'ONLINE_MOCK'
+export type PaymentMethod = 'COD' | 'ONLINE_MOCK' | 'VNPAY' | 'MOMO'
 
 export type PaymentStatus = 'UNPAID' | 'PAID' | 'CANCELLED' | 'REFUNDED' | 'FAILED'
 
@@ -8,6 +8,7 @@ export interface OrderItemDto {
   id: number
   productId: number
   productName: string
+  productSlug?: string | null
   productSku: string
   productImage?: string
   unitPrice: number
