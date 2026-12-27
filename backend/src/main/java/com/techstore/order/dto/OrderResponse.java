@@ -72,6 +72,7 @@ public class OrderResponse {
                     i.getId(),
                     i.getProduct() != null ? i.getProduct().getId() : null,
                     i.getProductName(),
+                    i.getProduct() != null ? i.getProduct().getSlug() : null,
                     i.getProductSku(),
                     i.getProductImage(),
                     i.getUnitPrice(),

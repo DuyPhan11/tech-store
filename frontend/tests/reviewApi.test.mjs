@@ -84,3 +84,42 @@ test('ProductReviewsSection renders aggregate score and empty state in SSR marku
   assert.match(html, /0\.0/)
   assert.match(html, /đánh giá hiển thị/)
 })
+
+test('extractPendingReviewItems returns unreviewed items only from COMPLETED orders and respects hidden reviews', async () => {
+  const { extractPendingReviewItems, isOrderItemReviewed } = await server.ssrLoadModule('/src/features/account/pendingReviews.ts')
+  const orders = [
+    {
+      id: 10, orderCode: 'ORD-10', status: 'COMPLETED', updatedAt: '2026-12-26T10:00:00', createdAt: '2026-12-25T10:00:00',
+      items: [
+        { id: 1, productId: 101, productName: 'Laptop A', productSlug: 'laptop-a', productSku: 'LAP-A', unitPrice: 1000, quantity: 1, subtotalAmount: 1000 },
+        { id: 2, productId: 102, productName: 'Chuột B', productSlug: 'chuot-b', productSku: 'MOU-B', unitPrice: 500, quantity: 1, subtotalAmount: 500 },
+      ],
+    },
+    {
+      id: 11, orderCode: 'ORD-11', status: 'SHIPPING', updatedAt: '2026-12-27T10:00:00', createdAt: '2026-12-27T09:00:00',
+      items: [
+        { id: 3, productId: 103, productName: 'Màn hình C', productSlug: 'man-hinh-c', productSku: 'MON-C', unitPrice: 2000, quantity: 1, subtotalAmount: 2000 },
+      ],
+    },
+  ]
+  const reviews = [
+    { id: 1, orderId: 10, productId: 101, status: 'HIDDEN_BY_OWNER' },
+  ]
+
+  const pending = extractPendingReviewItems(orders, reviews)
+  assert.equal(pending.length, 1)
+  assert.equal(pending[0].orderId, 10)
+  assert.equal(pending[0].productId, 102)
+  assert.equal(pending[0].productSlug, 'chuot-b')
+  assert.equal(isOrderItemReviewed(10, 101, reviews), true)
+  assert.equal(isOrderItemReviewed(10, 102, reviews), false)
+})
+
+test('UserAccountPage reviews tab renders pending reviews and my reviews sections', async () => {
+  const { UserAccountPage } = await server.ssrLoadModule('/src/features/account/UserAccountPage.tsx')
+  const html = renderToStaticMarkup(
+    createElement(MemoryRouter, { initialEntries: ['/account?tab=reviews'] }, createElement(UserAccountPage))
+  )
+  assert.match(html, /Sản phẩm chờ đánh giá/)
+  assert.match(html, /Đánh giá sản phẩm của tôi/)
+})

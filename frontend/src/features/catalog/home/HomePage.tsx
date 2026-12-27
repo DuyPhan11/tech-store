@@ -504,7 +504,7 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
       catalogApi.getBrands(controller.signal),
       catalogApi.getProducts({ keyword: '', category: '', brand: '', sort: 'default', page: 1, size: 48 }, controller.signal),
     ])
-      .then(([cats, brandList, prodPage]) => {
+      .then(async ([cats, brandList, prodPage]) => {
         if (controller.signal.aborted) return
 
         // Map child -> parent slug so every product can be grouped under its parent category
@@ -531,13 +531,29 @@ export function HomePage({ data: _data }: { data?: HomeData }) {
           setBrands(brandList)
         }
 
-        const valid = (prodPage?.products || []).filter(p => p.status !== 'INACTIVE')
+        let allLoadedProducts = prodPage?.products || []
+        if (prodPage && prodPage.total > allLoadedProducts.length && allLoadedProducts.length > 0) {
+          try {
+            const page2 = await catalogApi.getProducts(
+              { keyword: '', category: '', brand: '', sort: 'default', page: 2, size: 48 },
+              controller.signal,
+            )
+            if (!controller.signal.aborted && page2?.products?.length) {
+              allLoadedProducts = [...allLoadedProducts, ...page2.products]
+            }
+          } catch {
+            // Keep page 1 items if optional page 2 fetch fails
+          }
+        }
+        if (controller.signal.aborted) return
+
+        const valid = allLoadedProducts.filter(p => p.status !== 'INACTIVE')
         if (valid.length > 0) {
-          // Group products by parent category
+          // Group products by parent category while keeping newest-first order from backend
           const byParent: Record<string, ProductPreview[]> = {}
           const buckets = new Map<string, CatalogProduct[]>()
 
-          for (const item of [...valid].reverse()) {
+          for (const item of valid) {
             const catSlug = item.categoryId || 'other'
             const parentKey = childToParent.get(catSlug) || catSlug
             if (!byParent[parentKey]) byParent[parentKey] = []

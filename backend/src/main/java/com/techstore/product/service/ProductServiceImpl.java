@@ -137,14 +137,14 @@ public class ProductServiceImpl implements ProductService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        // Thứ tự sắp xếp
+        // Thứ tự sắp xếp (mặc định ưu tiên sản phẩm mới nhất trước)
         Sort sortOrder;
         if ("price-asc".equalsIgnoreCase(sort)) {
             sortOrder = Sort.by(Sort.Direction.ASC, "price").and(Sort.by(Sort.Direction.ASC, "id"));
         } else if ("price-desc".equalsIgnoreCase(sort)) {
             sortOrder = Sort.by(Sort.Direction.DESC, "price").and(Sort.by(Sort.Direction.ASC, "id"));
         } else {
-            sortOrder = Sort.by(Sort.Direction.ASC, "id");
+            sortOrder = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
         }
 
         int requestedPage = (page != null && page > 0) ? page : 1;

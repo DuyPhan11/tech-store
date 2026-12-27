@@ -496,7 +496,7 @@ export function ProductListPage({
                     className={`${styles.inlineSelect} ${styles.sortSelect}`}
                     aria-label="Sắp xếp sản phẩm"
                   >
-                    <option value="default">Vị trí mặc định</option>
+                    <option value="default">Mới nhất (Mặc định)</option>
                     <option value="price-asc">Giá: Thấp đến Cao</option>
                     <option value="price-desc">Giá: Cao đến Thấp</option>
                   </select>

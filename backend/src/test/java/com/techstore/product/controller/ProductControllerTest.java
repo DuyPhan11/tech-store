@@ -20,7 +20,7 @@ public class ProductControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("GET /api/products danh sách mặc định: chỉ trả về sản phẩm ACTIVE, phân trang 8 sản phẩm")
+    @DisplayName("GET /api/products danh sách mặc định: chỉ trả về sản phẩm ACTIVE, ưu tiên mới nhất trước, phân trang 8 sản phẩm")
     void getProducts_Default_ShouldReturnActiveProductsWithPageSize8() throws Exception {
         mockMvc.perform(get("/api/products")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -30,7 +30,7 @@ public class ProductControllerTest {
                 .andExpect(jsonPath("$.total", is(9))) // 9 sản phẩm ACTIVE (loại trừ nova-archived INACTIVE)
                 .andExpect(jsonPath("$.totalPages", is(2)))
                 .andExpect(jsonPath("$.products", hasSize(8)))
-                .andExpect(jsonPath("$.products[0].slug", is("nova-14")))
+                .andExpect(jsonPath("$.products[0].slug", is("nova-out-of-stock")))
                 .andExpect(jsonPath("$.products[0].status", is("ACTIVE")))
                 .andExpect(jsonPath("$.products[0].categoryId", is("laptop")))
                 .andExpect(jsonPath("$.products[0].brandId", is("nova")));
