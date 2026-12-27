@@ -7,14 +7,22 @@ import { createServer } from 'vite'
 
 let server
 let routes
+let AdminLayoutComponent
+let AuthProviderComponent
 
 before(async () => {
   server = await createServer({
     server: { middlewareMode: true, hmr: false },
     appType: 'custom',
   })
-  const module = await server.ssrLoadModule('/src/app/routes.tsx')
-  routes = module.routes
+  const [routesMod, layoutMod, authMod] = await Promise.all([
+    server.ssrLoadModule('/src/app/routes.tsx'),
+    server.ssrLoadModule('/src/components/layout/AdminLayout.tsx'),
+    server.ssrLoadModule('/src/features/auth/AuthContext.tsx'),
+  ])
+  routes = routesMod.routes
+  AdminLayoutComponent = layoutMod.AdminLayout
+  AuthProviderComponent = authMod.AuthProvider
 })
 
 after(async () => server?.close())
@@ -37,14 +45,14 @@ test('public product detail route starts with loading state inside the customer 
   assert.match(html, /<footer/)
 })
 
-test('customer home renders the catalog sections, local anchors and sample disclosure', () => {
+test('customer home renders the catalog sections and local anchors without placeholder promo blocks', () => {
   const html = renderRoute('/')
   assert.match(html, /type="search"/)
   assert.match(html, /aria-label="Danh mục sản phẩm"/)
   assert.match(html, /Sản phẩm nổi bật/)
   assert.match(html, /Khám phá thêm sản phẩm/)
-  assert.match(html, /giá trên trang dùng để minh họa/)
   assert.match(html, /Xem thêm sản phẩm/)
+  assert.doesNotMatch(html, /Hoàng Long|Hỗ trợ kỹ thuật 24\/7|giá trên trang dùng để minh họa/)
   assert.doesNotMatch(html, /Nova Lite|Vùng nội dung/)
   for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) {
     assert.ok(html.includes(`id="${target}"`))
@@ -100,4 +108,58 @@ test('dev gallery renders the accessible control states and both badge families'
   assert.match(html, /Đã hủy thanh toán/)
   assert.match(html, /Đã hoàn tiền/)
   assert.match(html, /<dialog[^>]*aria-labelledby=/)
+})
+
+test('admin navigation hides ADMIN-only links when signed in as ROLE_STAFF and shows all for ROLE_ADMIN', () => {
+  const renderWithUser = user =>
+    renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/admin'] },
+        createElement(
+          AuthProviderComponent,
+          { initialUser: user, initialToken: 'test-token' },
+          createElement(AdminLayoutComponent, null, createElement('div', null, 'Body')),
+        ),
+      ),
+    )
+
+  const staffHtml = renderWithUser({
+    id: 2,
+    fullName: 'Nhân viên Bán hàng',
+    email: 'staff@techstore.vn',
+    roles: ['ROLE_STAFF'],
+  })
+  assert.match(staffHtml, /Tổng quan/)
+  assert.match(staffHtml, /Sản phẩm/)
+  assert.match(staffHtml, /Đơn hàng/)
+  assert.match(staffHtml, /Kho hàng &amp; Tồn kho/)
+  assert.match(staffHtml, /Khuyến mãi &amp; Voucher/)
+  assert.doesNotMatch(staffHtml, /href="\/admin\/catalog"/)
+  assert.doesNotMatch(staffHtml, /href="\/admin\/users"/)
+  assert.doesNotMatch(staffHtml, /href="\/admin\/staff"/)
+  assert.doesNotMatch(staffHtml, /href="\/admin\/branches"/)
+  assert.doesNotMatch(staffHtml, /href="\/admin\/reviews"/)
+
+  const adminHtml = renderWithUser({
+    id: 1,
+    fullName: 'Quản trị viên',
+    email: 'admin@techstore.vn',
+    roles: ['ROLE_ADMIN'],
+  })
+  assert.match(adminHtml, /Danh mục &amp; Hãng/)
+  assert.match(adminHtml, /Khách hàng/)
+  assert.match(adminHtml, /Nhân viên/)
+  assert.match(adminHtml, /Chi nhánh/)
+  assert.match(adminHtml, /Kiểm duyệt đánh giá/)
+
+  // Đăng xuất nằm ở sidebar ngay phía trên Về cửa hàng và không còn nằm trong topbar header
+  const logoutIdx = adminHtml.indexOf('Đăng xuất')
+  const storeIdx = adminHtml.indexOf('Về cửa hàng')
+  const headerStart = adminHtml.indexOf('<header')
+  const headerEnd = adminHtml.indexOf('</header>', headerStart)
+  const headerHtml = adminHtml.slice(headerStart, headerEnd)
+  assert.ok(logoutIdx > -1 && storeIdx > logoutIdx)
+  assert.doesNotMatch(headerHtml, /Đăng xuất/)
+  assert.doesNotMatch(headerHtml, /class="[^"]*avatar/)
 })

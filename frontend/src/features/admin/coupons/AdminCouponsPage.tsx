@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { adminCouponApi } from '../../../lib/api/adminCouponApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
 import {
   DISPLAY_STATUSES,
   DISPLAY_STATUS_LABELS,
@@ -81,6 +82,7 @@ export function AdminCouponsPage() {
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
   const [pendingId, setPendingId] = useState<number | null>(null)
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   // Modal tạo / sửa dùng chung: editing = null → tạo mới
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -120,19 +122,31 @@ export function AdminCouponsPage() {
     setReloadKey(k => k + 1)
   }
 
-  const handleToggleStatus = async (coupon: AdminCoupon) => {
+  const handleToggleStatus = (coupon: AdminCoupon) => {
     if (pendingId !== null) return
-    setPendingId(coupon.id)
-    setPageError('')
-    try {
-      const saved = await adminCouponApi.setActive(coupon.id, !coupon.active)
-      setToast(saved.active ? `Đã kích hoạt lại mã ${saved.code}!` : `Đã dừng mã ${saved.code}!`)
-      reload()
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingId(null)
-    }
+    const disabling = coupon.active
+    setConfirmState({
+      title: disabling ? 'Xác nhận tạm dừng mã giảm giá' : 'Xác nhận kích hoạt mã giảm giá',
+      message: disabling
+        ? `Bạn có chắc chắn muốn vô hiệu hóa mã giảm giá "${coupon.code}" không?`
+        : `Bạn có chắc chắn muốn kích hoạt lại mã giảm giá "${coupon.code}" không?`,
+      confirmLabel: disabling ? 'Tạm dừng mã' : 'Kích hoạt',
+      tone: disabling ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setPendingId(coupon.id)
+        setPageError('')
+        try {
+          const saved = await adminCouponApi.setActive(coupon.id, !coupon.active)
+          setToast(saved.active ? `Đã kích hoạt lại mã ${saved.code}!` : `Đã dừng mã ${saved.code}!`)
+          reload()
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingId(null)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   // ---------------- Modal ----------------
@@ -238,7 +252,7 @@ export function AdminCouponsPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý mã khuyến mãi & Voucher (Coupons)</h1>
+          <h1>Quản lý mã khuyến mãi &amp; Voucher</h1>
           <p>Phát hành mã giảm giá, giới hạn ngân sách chiết khấu và theo dõi số lượt áp dụng thực tế.</p>
         </div>
         <div className={styles.headerActions}>
@@ -287,7 +301,16 @@ export function AdminCouponsPage() {
 
       {/* Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '19%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '16%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Mã khuyến mãi</th>
@@ -508,6 +531,16 @@ export function AdminCouponsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

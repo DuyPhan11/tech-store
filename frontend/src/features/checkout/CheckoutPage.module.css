@@ -1,7 +1,9 @@
 .checkoutPage {
+  width: 100%;
   max-width: 1400px;
   margin: 0 auto;
   padding: 1.5rem 1rem 3.5rem;
+  box-sizing: border-box;
   font-family: var(--ts-font-family);
   color: var(--ts-color-text-main);
 }
@@ -43,7 +45,7 @@
 
 .checkoutLayout {
   display: grid;
-  grid-template-columns: 1fr 420px;
+  grid-template-columns: minmax(0, 1fr) 420px;
   gap: 2.5rem;
   align-items: start;
 }
@@ -53,6 +55,7 @@
   display: flex;
   flex-direction: column;
   gap: 2rem;
+  min-width: 0;
 }
 
 .stepBlock {
@@ -92,7 +95,7 @@
 
 .fieldGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -104,6 +107,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
+  min-width: 0;
 }
 
 .fieldGroup label {
@@ -359,17 +363,6 @@
   cursor: not-allowed;
 }
 
-.securityNotice {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  color: var(--ts-color-text-muted);
-  margin: 1rem 0 0;
-  text-align: center;
-}
-
 @media (max-width: 900px) {
   .checkoutLayout {
     grid-template-columns: 1fr;
@@ -427,5 +420,27 @@
 
 .pillPrimaryBtn:hover {
   opacity: 0.9;
+}
+
+.addressWithMap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 1.25rem;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.addressFieldsCol {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .addressWithMap {
+    grid-template-columns: 1fr;
+  }
 }
 

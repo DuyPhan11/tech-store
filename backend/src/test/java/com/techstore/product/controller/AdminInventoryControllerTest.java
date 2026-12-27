@@ -168,6 +168,23 @@ public class AdminInventoryControllerTest {
                 .andExpect(jsonPath("$[0].branchId").value(branchB.getId()))
                 .andExpect(jsonPath("$[0].quantity").value(2));
 
+        mockMvc.perform(get("/api/admin/inventories")
+                        .param("categoryId", String.valueOf(product.getCategory().getId()))
+                        .param("brandId", String.valueOf(product.getBrand().getId()))
+                        .param("q", product.getSku())
+                        .header("Authorization", "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].categoryId").value(product.getCategory().getId()))
+                .andExpect(jsonPath("$[0].brandId").value(product.getBrand().getId()));
+
+        mockMvc.perform(get("/api/admin/inventories")
+                        .param("brandId", "999999")
+                        .param("q", product.getSku())
+                        .header("Authorization", "Bearer " + staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
         mockMvc.perform(get("/api/admin/inventories/branches").header("Authorization", "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", hasItem(branchOff.getName())))

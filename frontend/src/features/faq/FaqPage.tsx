@@ -30,26 +30,26 @@ const faqList: FaqItem[] = [
   {
     id: 'faq-4',
     category: 'shipping',
-    question: 'Đơn hàng giá trị bao nhiêu thì được miễn phí vận chuyển?',
-    answer: 'Tech Store áp dụng chính sách Miễn phí vận chuyển toàn quốc (Freeship) cho tất cả các đơn hàng có giá trị từ 15.000.000đ trở lên.',
+    question: 'Chính sách phí vận chuyển tại Tech Store như thế nào?',
+    answer: 'Tech Store áp dụng chính sách Miễn phí vận chuyển toàn quốc cho tất cả đơn hàng, bao gồm cả giao hàng Tiêu chuẩn và giao hàng Hỏa tốc.',
   },
   {
     id: 'faq-5',
     category: 'payment',
     question: 'Tôi có thể thanh toán khi nhận hàng (COD) không?',
-    answer: 'Có! Tech Store hỗ trợ hình thức thanh toán COD (tiền mặt khi nhận hàng) trên toàn quốc. Khách hàng được phép đồng kiểm tra ngoại quan gói hàng trước khi thanh toán cho shipper.',
+    answer: 'Có! Tech Store hỗ trợ hình thức thanh toán COD (tiền mặt khi nhận hàng) trên toàn quốc. Khách hàng được phép đồng kiểm ngoại quan gói hàng trước khi thanh toán.',
   },
   {
     id: 'faq-6',
     category: 'payment',
-    question: 'Cửa hàng có hỗ trợ trả góp 0% lãi suất không?',
-    answer: 'Tech Store liên kết với các ngân hàng lớn và đối tác tài chính (Zip, Home Credit, thẻ tín dụng) để cung cấp chương trình trả góp 0% lãi suất với kỳ hạn linh hoạt từ 3 đến 12 tháng.',
+    question: 'Cửa hàng hỗ trợ những phương thức thanh toán nào?',
+    answer: 'Tech Store hỗ trợ thanh toán tiền mặt khi nhận hàng (COD) và thanh toán trực tuyến an toàn qua cổng VNPay hoặc Ví điện tử MoMo.',
   },
   {
     id: 'faq-7',
     category: 'orders',
     question: 'Làm thế nào để tôi theo dõi tiến trình đơn hàng?',
-    answer: 'Bạn có thể đăng nhập vào tài khoản và truy cập mục "Đơn hàng của tôi" để xem trạng thái đơn hàng (PENDING, CONFIRMED, SHIPPING, COMPLETED). Ngoài ra hệ thống sẽ gửi SMS và email cập nhật mã vận đơn khi hàng được xuất kho.',
+    answer: 'Bạn có thể đăng nhập vào tài khoản và truy cập mục "Đơn hàng của tôi" để theo dõi trạng thái xử lý (Chờ xác nhận, Đã xác nhận, Đang giao hàng, Đã hoàn thành) hoặc hủy đơn khi chưa bàn giao vận chuyển.',
   },
 ]
 
@@ -77,7 +77,7 @@ export function FaqPage() {
       <div className={styles.faqLayout}>
         {/* Main FAQ list */}
         <div className={styles.faqList}>
-          <section className={styles.sectionGroup}>
+          <section id="warranty" className={styles.sectionGroup}>
             <h2 className={styles.sectionTitle}>1. Chính sách bảo hành & Đổi trả</h2>
             <div className={styles.accordionContainer}>
               {faqList.filter(f => f.category === 'warranty').map(item => (
@@ -101,7 +101,7 @@ export function FaqPage() {
             </div>
           </section>
 
-          <section className={styles.sectionGroup}>
+          <section id="shipping" className={styles.sectionGroup}>
             <h2 className={styles.sectionTitle}>2. Vận chuyển & Giao nhận hàng</h2>
             <div className={styles.accordionContainer}>
               {faqList.filter(f => f.category === 'shipping').map(item => (
@@ -125,7 +125,7 @@ export function FaqPage() {
             </div>
           </section>
 
-          <section className={styles.sectionGroup}>
+          <section id="payment" className={styles.sectionGroup}>
             <h2 className={styles.sectionTitle}>3. Phương thức thanh toán & Đơn hàng</h2>
             <div className={styles.accordionContainer}>
               {faqList.filter(f => f.category === 'payment' || f.category === 'orders').map(item => (
@@ -155,11 +155,10 @@ export function FaqPage() {
           <div className={styles.quickNavCard}>
             <h3 className={styles.quickNavTitle}>Mục lục tra cứu</h3>
             <ul className={styles.quickNavList}>
-              <li><a href="#warranty">Chính sách bảo hành & đổi trả</a></li>
-              <li><a href="#shipping">Thời gian & chi phí giao hàng</a></li>
-              <li><a href="#payment">Hình thức thanh toán & COD</a></li>
-              <li><a href="#installment">Trả góp 0% lãi suất</a></li>
-              <li><a href="#security">Bảo mật thông tin khách hàng</a></li>
+              <li><a href="#warranty">Chính sách bảo hành &amp; đổi trả</a></li>
+              <li><a href="#shipping">Thời gian &amp; miễn phí giao hàng</a></li>
+              <li><a href="#payment">Thanh toán COD, VNPay &amp; MoMo</a></li>
+              <li><a href="/account">Theo dõi &amp; quản lý đơn hàng</a></li>
               <li><a href="/contact">Chưa tìm thấy câu trả lời? Liên hệ ngay</a></li>
             </ul>
           </div>

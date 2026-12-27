@@ -1,5 +1,5 @@
 import { apiFetch } from './apiClient'
-import type { CatalogPage, CatalogQuery, ProductDetail, PublicBrand, PublicCategory } from '../../features/catalog/list/catalogTypes'
+import { pageSize, type CatalogPage, type CatalogQuery, type ProductDetail, type PublicBrand, type PublicCategory } from '../../features/catalog/list/catalogTypes'
 
 export const catalogApi = {
   getProducts(query: CatalogQuery, signal?: AbortSignal): Promise<CatalogPage> {
@@ -11,7 +11,8 @@ export const catalogApi = {
     if (query.maxPrice !== undefined && query.maxPrice !== null) params.set('max', String(query.maxPrice))
     if (query.sort && query.sort !== 'default') params.set('sort', query.sort)
     if (query.page && query.page > 1) params.set('page', String(query.page))
-    if (query.size && query.size !== 8) params.set('size', String(query.size))
+    const effectiveSize = query.size ?? pageSize
+    if (effectiveSize > 0) params.set('size', String(effectiveSize))
 
     const queryString = params.toString()
     const endpoint = queryString ? `/products?${queryString}` : '/products'

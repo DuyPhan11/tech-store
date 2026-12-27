@@ -3,6 +3,8 @@ import { adminBranchApi } from '../../../lib/api/adminBranchApi'
 import { adminStaffApi } from '../../../lib/api/adminStaffApi'
 import { adminUserApi } from '../../../lib/api/adminUserApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
+import { PasswordInput } from '../../../components/ui/PasswordInput'
 import { useAuth } from '../../auth/AuthContext'
 import type { AdminBranch } from '../branches/adminBranchTypes'
 import {
@@ -54,6 +56,7 @@ export function AdminStaffPage() {
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
   const [pendingId, setPendingId] = useState<number | null>(null)
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   // Modal thêm / sửa: editing = null → thêm mới
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -137,14 +140,35 @@ export function AdminStaffPage() {
 
   const handleToggleStatus = (st: AdminStaff) => {
     const next: StaffStatus = st.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
-    void runAction(st, () => adminUserApi.updateStatus(st.id, next),
-      next === 'LOCKED' ? `Đã tạm khóa tài khoản ${st.email}.` : `Đã kích hoạt lại tài khoản ${st.email}.`)
+    const isLocking = next === 'LOCKED'
+    setConfirmState({
+      title: isLocking ? 'Xác nhận khóa tài khoản nhân sự' : 'Xác nhận mở khóa tài khoản',
+      message: isLocking
+        ? `Bạn có chắc chắn muốn tạm khóa tài khoản nhân sự "${st.fullName}" (${st.email}) không?`
+        : `Bạn có chắc chắn muốn kích hoạt lại tài khoản "${st.fullName}" (${st.email}) không?`,
+      confirmLabel: isLocking ? 'Khóa tài khoản' : 'Kích hoạt',
+      tone: isLocking ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setConfirmState(null)
+        await runAction(st, () => adminUserApi.updateStatus(st.id, next),
+          next === 'LOCKED' ? `Đã tạm khóa tài khoản ${st.email}.` : `Đã kích hoạt lại tài khoản ${st.email}.`)
+      },
+    })
   }
 
   const handleChangeRole = (st: AdminStaff) => {
     const next: StaffRole = st.role === 'STAFF' ? 'ADMIN' : 'STAFF'
-    void runAction(st, () => adminUserApi.updateRole(st.id, next),
-      `Đã đổi vai trò ${st.email} thành ${STAFF_ROLE_LABELS[next]}.`)
+    setConfirmState({
+      title: 'Xác nhận đổi vai trò tài khoản',
+      message: `Bạn có chắc chắn muốn đổi vai trò của "${st.fullName}" (${st.email}) thành "${STAFF_ROLE_LABELS[next]}" không?`,
+      confirmLabel: 'Đổi vai trò',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmState(null)
+        await runAction(st, () => adminUserApi.updateRole(st.id, next),
+          `Đã đổi vai trò ${st.email} thành ${STAFF_ROLE_LABELS[next]}.`)
+      },
+    })
   }
 
   // ---------------- Modal ----------------
@@ -229,7 +253,7 @@ export function AdminStaffPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý nhân viên & Phân quyền (Staff)</h1>
+          <h1>Quản lý nhân viên & Phân quyền</h1>
           <p>Danh sách nhân viên cửa hàng, phân bổ chi nhánh công tác và quản trị vai trò hệ thống.</p>
         </div>
         <div className={styles.headerActions}>
@@ -259,8 +283,8 @@ export function AdminStaffPage() {
             aria-label="Lọc theo vai trò"
           >
             <option value="ALL">Tất cả vai trò</option>
-            <option value="STAFF">Nhân viên (Staff)</option>
-            <option value="ADMIN">Quản trị viên (Admin)</option>
+            <option value="STAFF">Nhân viên</option>
+            <option value="ADMIN">Quản trị viên</option>
           </select>
           <select
             value={branchFilter}
@@ -298,15 +322,21 @@ export function AdminStaffPage() {
 
       {/* Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '19%' }} />
+            <col style={{ width: '23%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '18%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Họ và tên</th>
-              <th>Email</th>
-              <th>Số điện thoại</th>
+              <th>Liên hệ</th>
               <th>Vai trò</th>
               <th>Chi nhánh công tác</th>
-              <th>Ngày vào làm</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
@@ -314,14 +344,14 @@ export function AdminStaffPage() {
           <tbody>
             {loadState.status === 'loading' && (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
                   Đang tải danh sách nhân viên...
                 </td>
               </tr>
             )}
             {loadState.status === 'ready' && staff.length === 0 && (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
                   Không có nhân viên phù hợp.
                 </td>
               </tr>
@@ -334,9 +364,14 @@ export function AdminStaffPage() {
                   <td>
                     <strong style={{ fontSize: '14px' }}>{st.fullName}</strong>
                     {isSelf && <span className={styles.subText}>(bạn)</span>}
+                    <span className={styles.subText}>Vào làm: {formatDate(st.createdAt)}</span>
                   </td>
-                  <td>{st.email}</td>
-                  <td><code>{st.phone}</code></td>
+                  <td>
+                    <div className={styles.productMeta}>
+                      <span>{st.email}</span>
+                      <span className={styles.subText}><code>{st.phone}</code></span>
+                    </div>
+                  </td>
                   <td>
                     <span
                       className={styles.badge}
@@ -352,7 +387,6 @@ export function AdminStaffPage() {
                     {st.branchName ?? '—'}
                     {st.isBranchManager && <span className={styles.subText}>Quản lý chi nhánh</span>}
                   </td>
-                  <td>{formatDate(st.createdAt)}</td>
                   <td>
                     <span className={`${styles.badge} ${st.status === 'ACTIVE' ? styles.badgeActive : styles.badgeInactive}`}>
                       {st.status === 'ACTIVE' ? 'Đang làm việc' : 'Nghỉ việc / Tạm khóa'}
@@ -472,9 +506,8 @@ export function AdminStaffPage() {
                 {!editing && (
                   <div className={styles.formGroup}>
                     <label htmlFor="st-password">Mật khẩu ban đầu *</label>
-                    <input
+                    <PasswordInput
                       id="st-password"
-                      type="password"
                       required
                       autoComplete="new-password"
                       placeholder="Ít nhất 8 ký tự, gồm cả chữ và số"
@@ -529,6 +562,16 @@ export function AdminStaffPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

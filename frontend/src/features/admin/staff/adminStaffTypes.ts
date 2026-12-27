@@ -49,8 +49,8 @@ export interface StaffUpdatePayload {
 }
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
-  STAFF: 'Nhân viên bán hàng (Staff)',
-  ADMIN: 'Quản trị viên (Admin)',
+  STAFF: 'Nhân viên bán hàng',
+  ADMIN: 'Quản trị viên',
 }
 
 export const DEFAULT_PAGE_SIZE = 20
@@ -74,7 +74,7 @@ export function validateStaffForm(
     if (!PASSWORD_PATTERN.test(form.password ?? '')) errors.password = 'Mật khẩu 8–100 ký tự, gồm cả chữ và số'
   }
   if (!PHONE_PATTERN.test(form.phone.trim())) errors.phone = 'Số điện thoại không đúng định dạng'
-  if (form.role === 'STAFF' && !form.branchId) errors.branchId = 'Nhân viên (STAFF) bắt buộc phải thuộc một chi nhánh'
+  if (form.role === 'STAFF' && !form.branchId) errors.branchId = 'Nhân viên bắt buộc phải thuộc một chi nhánh'
   return errors
 }
 

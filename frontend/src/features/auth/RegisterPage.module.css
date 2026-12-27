@@ -1,4 +1,5 @@
 .registerPage {
+  width: 100%;
   max-width: 960px;
   margin: 0 auto;
   padding: 1.5rem 1rem 3.5rem;
@@ -83,7 +84,7 @@
 
 .rowTwoCols {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
 }
 
@@ -91,6 +92,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .fieldGroup label {
@@ -127,6 +129,7 @@
 
 .otpInputGroup input {
   flex: 1;
+  min-width: 0;
 }
 
 .sendOtpBtn {
@@ -134,7 +137,11 @@
   color: var(--ts-color-primary);
   border: 1px solid var(--ts-color-primary);
   border-radius: 4px;
-  padding: 0 16px;
+  padding: 0 14px;
+  min-width: 126px;
+  flex-shrink: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;

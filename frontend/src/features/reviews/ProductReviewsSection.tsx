@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { ConfirmDialog, type PendingConfirm } from '../../components/ui/ConfirmDialog'
 import { reviewApi } from '../../lib/api/reviewApi'
 import type { EligibleReviewOrder, ProductReviewsResponse, ReviewResponse } from './reviewTypes'
 import styles from './ProductReviewsSection.module.css'
@@ -38,6 +39,7 @@ export function ProductReviewsSection({ productId }: ProductReviewsSectionProps)
   const [reviewsData, setReviewsData] = useState<ProductReviewsResponse | null>(null)
   const [eligibleOrders, setEligibleOrders] = useState<EligibleReviewOrder[]>([])
   const [loading, setLoading] = useState(true)
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   // Create form state
   const [selectedOrderId, setSelectedOrderId] = useState<number | ''>('')
@@ -145,19 +147,28 @@ export function ProductReviewsSection({ productId }: ProductReviewsSectionProps)
     }
   }
 
-  const handleHide = async (reviewId: number) => {
-    setErrorMsg(null)
-    setSuccessMsg(null)
-    setSubmitting(true)
-    try {
-      await reviewApi.hideReview(reviewId)
-      setSuccessMsg('Đã ẩn đánh giá của bạn khỏi danh sách công khai.')
-      await loadData()
-    } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || 'Không thể ẩn đánh giá.')
-    } finally {
-      setSubmitting(false)
-    }
+  const handleHide = (reviewId: number) => {
+    setConfirmState({
+      title: 'Xác nhận ẩn đánh giá',
+      message: 'Bạn có chắc chắn muốn ẩn đánh giá này khỏi danh sách công khai của sản phẩm không?',
+      confirmLabel: 'Ẩn đánh giá',
+      tone: 'danger',
+      onConfirm: async () => {
+        setErrorMsg(null)
+        setSuccessMsg(null)
+        setSubmitting(true)
+        try {
+          await reviewApi.hideReview(reviewId)
+          setSuccessMsg('Đã ẩn đánh giá của bạn khỏi danh sách công khai.')
+          await loadData()
+        } catch (err: unknown) {
+          setErrorMsg((err as Error)?.message || 'Không thể ẩn đánh giá.')
+        } finally {
+          setSubmitting(false)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   const totalReviews = reviewsData?.totalReviews ?? 0
@@ -315,7 +326,7 @@ export function ProductReviewsSection({ productId }: ProductReviewsSectionProps)
                         <button
                           type="button"
                           className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                          onClick={() => void handleHide(r.id)}
+                          onClick={() => handleHide(r.id)}
                           disabled={submitting}
                         >
                           Ẩn đánh giá
@@ -329,6 +340,16 @@ export function ProductReviewsSection({ productId }: ProductReviewsSectionProps)
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

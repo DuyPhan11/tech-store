@@ -41,6 +41,7 @@ test('chatApi.sendMessage sends POST /api/chat with message and history', async 
           },
         ],
         usedAi: true,
+        quickReplies: ['Laptop cấu hình cao', 'Chính sách giao hàng'],
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     )
@@ -55,6 +56,7 @@ test('chatApi.sendMessage sends POST /api/chat with message and history', async 
     assert.equal(calls[0].body.history.length, 1)
     assert.equal(res.suggestedProducts.length, 1)
     assert.equal(res.usedAi, true)
+    assert.deepEqual(res.quickReplies, ['Laptop cấu hình cao', 'Chính sách giao hàng'])
   } finally {
     globalThis.fetch = original
   }

@@ -120,7 +120,7 @@ test('nextActions follows the approved status flow; formatDateTime keeps server 
 test('AdminOrdersPage starts in a loading state without mock data', () => {
   const { AdminOrdersPage } = pageModule
   const html = renderToStaticMarkup(createElement(AdminOrdersPage))
-  assert.match(html, /Quản lý đơn hàng \(Orders\)/)
+  assert.match(html, /Quản lý đơn hàng/)
   assert.match(html, /Đang tải danh sách đơn hàng/)
   assert.match(html, /Tất cả \(0\)/)
   assert.match(html, /Chờ xác nhận \(0\)/)

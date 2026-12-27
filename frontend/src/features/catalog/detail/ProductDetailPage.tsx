@@ -217,7 +217,8 @@ export function ProductDetailPage({
       onBuyNow({ source: 'BUY_NOW', productId: product.id, quantity })
       return
     }
-    navigate(`/checkout?source=BUY_NOW&productId=${product.id}&quantity=${quantity}`, {
+    const slugQuery = product.slug ? `&slug=${encodeURIComponent(product.slug)}` : ''
+    navigate(`/checkout?source=BUY_NOW&productId=${product.id}&quantity=${quantity}${slugQuery}`, {
       state: { product, quantity },
     })
   }

@@ -57,9 +57,9 @@ FROM products p WHERE p.sku = '260301642';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260301642' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260301642' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260301642' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260301642' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 2: Laptop Asus Vivobook Go 15 E1504FA-BQ340W (Ryzen 5 40/ 16GB/ 512GB/ Win 11 Home)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -78,9 +78,9 @@ FROM products p WHERE p.sku = '260302495';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260302495' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260302495' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260302495' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260302495' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 3: Laptop Asus Vivobook 14 X1404MA-EB219W (Core 5 320/ 8GB/ 512GB/ Windows 11 Home)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -99,9 +99,9 @@ FROM products p WHERE p.sku = '260507148';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260507148' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260507148' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260507148' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260507148' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 4: Laptop Lenovo IdeaPad Slim 3 14AHP10 83K9004QVN (Ryzen 5 125/ 8GB/ 512GB/ Windows 11)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -120,9 +120,9 @@ FROM products p WHERE p.sku = '260902421';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260902421' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260902421' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260902421' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260902421' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 5: Laptop Lenovo LOQ 15IRH11E - 83Y9003VVN (Core 5 205H/ GeForce RTX 3050/ 8GB/ 512GB/ Win 11)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -141,9 +141,9 @@ FROM products p WHERE p.sku = '261001309';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261001309' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261001309' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261001309' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261001309' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 6: Laptop Acer Gaming Aspire 7 A715-59G-59RD (Core 5 210H/ GeForce RTX 3050/ 16GB/ 512GB/ Win 11)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -162,9 +162,9 @@ FROM products p WHERE p.sku = '260805394';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260805394' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260805394' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260805394' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260805394' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 7: Laptop Asus TUF Gaming A15 FA506NCG-HN329W (Ryzen 7 8845HS/ GeForce RTX 3050/ 16GB/ 512GB)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -183,9 +183,9 @@ FROM products p WHERE p.sku = '260407198';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260407198' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260407198' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260407198' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260407198' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 8: Laptop Acer Nitro ProPanel ANV16-I12-53VH (Core 5 205H/ GeForce RTX 3050/ 16GB/ 512GB/ Win 11)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -204,9 +204,9 @@ FROM products p WHERE p.sku = '261001943';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261001943' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261001943' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261001943' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261001943' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 9: Laptop Asus Vivobook S14 S3407CA-SF913W (Ultra 5-225H/ 16GB/ 512GB/ Win 11 Home)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -225,9 +225,9 @@ FROM products p WHERE p.sku = '260302512';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260302512' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260302512' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260302512' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260302512' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 10: Laptop HP ProBook 4 G1i - BQ5C7PT (Ultra 7-255U/ 16GB/ 512GB/ Win 11 Home SL)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -246,9 +246,9 @@ FROM products p WHERE p.sku = '260303867';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260303867' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260303867' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260303867' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260303867' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 11: Laptop Acer Swift Air 14 SFA14-I31-52BV (Core 5 320/ 12GB/ 512GB/ Windows 11 Home)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -267,9 +267,9 @@ FROM products p WHERE p.sku = '260801536';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260801536' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260801536' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260801536' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260801536' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 12: Laptop Lenovo ThinkBook 14 G9 IRL - 21UY008TVN (Core i5-13420H/ 16GB/ 512GB/ Win 11)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -288,9 +288,9 @@ FROM products p WHERE p.sku = '260603062';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260603062' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260603062' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260603062' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260603062' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 13: Laptop Msi Prestige 14 AI+ D3MG-022VN (Ultra 7-355/ 32GB/ 1TB/ Windows 11 Home)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -309,9 +309,9 @@ FROM products p WHERE p.sku = '260303605';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260303605' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260303605' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260303605' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260303605' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 14: Laptop Msi Prestige 14 Flip AI+ Vincent van Gogh Edition (Ultra X9-378H/ 32GB/ 1TB)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -330,9 +330,9 @@ FROM products p WHERE p.sku = '260805116';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260805116' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '260805116' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260805116' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '260805116' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 15: Laptop Msi Prestige N16 Flip AI+ C1XMT-017VN (RTX Spark N1X/ 64GB/ 2TB/ Windows 11 Pro)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -351,9 +351,9 @@ FROM products p WHERE p.sku = '261000940';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261000940' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261000940' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261000940' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261000940' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 
 -- Product 16: Laptop Msi Prestige N16 Flip AI+ C1XMT-016VN (RTX Spark N1X/ 128GB/ 2TB/ Windows 11 Pro)
 INSERT INTO products (category_id, brand_id, name, slug, sku, price, cost_price, description, specifications, status, created_at, updated_at)
@@ -372,7 +372,7 @@ FROM products p WHERE p.sku = '261000912';
 
 -- Inventories for Branch 1 and Branch 2
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261000912' AND b.name = 'Chi nhánh Quận 1';
+SELECT p.id, b.id, 10, 3, NOW() FROM products p, branches b WHERE p.sku = '261000912' AND b.name = 'Chi nhánh Quận 1' ORDER BY b.id ASC LIMIT 1;
 INSERT IGNORE INTO inventories (product_id, branch_id, quantity, min_stock_alert, updated_at)
-SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261000912' AND b.name = 'Chi nhánh Quận 7';
+SELECT p.id, b.id, 8, 3, NOW() FROM products p, branches b WHERE p.sku = '261000912' AND b.name = 'Chi nhánh Quận 7' ORDER BY b.id ASC LIMIT 1;
 

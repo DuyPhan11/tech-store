@@ -13,7 +13,7 @@ public record GeminiProperties(
     }
 
     public String modelOrDefault() {
-        return (model != null && !model.isBlank()) ? model.trim() : "gemini-2.5-flash";
+        return (model != null && !model.isBlank()) ? model.trim() : "gemini-3.5-flash-lite";
     }
 
     public int maxOutputTokensOrDefault() {

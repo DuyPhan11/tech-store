@@ -123,8 +123,9 @@ export function ContactPage() {
                 </svg>
               </div>
               <div className={styles.itemText}>
-                <strong>Địa chỉ showroom:</strong>
-                <p>123 Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</p>
+                <strong>Hệ thống showroom:</strong>
+                <p>CN Quận 1: 1234 Đường Nguyễn Huệ, Quận 1, TP. HCM</p>
+                <p>CN Quận 7: 456 Nguyễn Thị Thập, Quận 7, TP. HCM</p>
               </div>
             </div>
 
@@ -136,7 +137,7 @@ export function ContactPage() {
               </div>
               <div className={styles.itemText}>
                 <strong>Hotline tư vấn & hỗ trợ:</strong>
-                <p>(028) 3822 6789 - 1800 6868</p>
+                <p>(028) 1234 5678</p>
               </div>
             </div>
 
@@ -149,8 +150,7 @@ export function ContactPage() {
               </div>
               <div className={styles.itemText}>
                 <strong>Thời gian mở cửa:</strong>
-                <p>Thứ 2 - Thứ 6: 08:30 - 20:30</p>
-                <p>Thứ 7 - Chủ Nhật: 09:00 - 18:00</p>
+                <p>08:30 - 21:00 (Thứ 2 - Chủ Nhật)</p>
               </div>
             </div>
 
@@ -163,7 +163,7 @@ export function ContactPage() {
               </div>
               <div className={styles.itemText}>
                 <strong>Email hỗ trợ:</strong>
-                <p>support@techstore.vn</p>
+                <p>shop@techstore.vn</p>
               </div>
             </div>
           </div>

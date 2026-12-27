@@ -1,7 +1,9 @@
 .successPage {
+  width: 100%;
   max-width: 800px;
   margin: 2rem auto 4rem;
   padding: 0 1rem;
+  box-sizing: border-box;
   font-family: var(--ts-font-family);
   color: var(--ts-color-text-main);
 }

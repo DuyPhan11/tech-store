@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS branches (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_branches_name (name),
   KEY idx_branches_manager_id (manager_id),
   CONSTRAINT ck_branches_status CHECK (status IN ('ACTIVE','INACTIVE')),
   CONSTRAINT fk_branches_manager FOREIGN KEY (manager_id) REFERENCES users(id)

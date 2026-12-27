@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { adminUserApi } from '../../../lib/api/adminUserApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
 import { useAuth } from '../../auth/AuthContext'
 import {
   DEFAULT_PAGE_SIZE,
@@ -46,6 +47,7 @@ export function AdminUsersPage() {
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
   const [pendingId, setPendingId] = useState<number | null>(null)
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -106,13 +108,34 @@ export function AdminUsersPage() {
 
   const handleToggleLock = (u: AdminUser) => {
     const next: UserStatus = u.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
-    void runAction(u, () => adminUserApi.updateStatus(u.id, next),
-      saved => (saved.status === 'LOCKED' ? `Đã khóa tài khoản ${saved.email}.` : `Đã mở khóa tài khoản ${saved.email}.`))
+    const isLocking = next === 'LOCKED'
+    setConfirmState({
+      title: isLocking ? 'Xác nhận khóa tài khoản' : 'Xác nhận mở khóa tài khoản',
+      message: isLocking
+        ? `Bạn có chắc chắn muốn khóa tài khoản "${u.fullName}" (${u.email}) không?`
+        : `Bạn có chắc chắn muốn mở khóa tài khoản "${u.fullName}" (${u.email}) không?`,
+      confirmLabel: isLocking ? 'Khóa tài khoản' : 'Mở khóa',
+      tone: isLocking ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setConfirmState(null)
+        await runAction(u, () => adminUserApi.updateStatus(u.id, next),
+          saved => (saved.status === 'LOCKED' ? `Đã khóa tài khoản ${saved.email}.` : `Đã mở khóa tài khoản ${saved.email}.`))
+      },
+    })
   }
 
   const handleChangeRole = (u: AdminUser, role: 'STAFF' | 'ADMIN') => {
-    void runAction(u, () => adminUserApi.updateRole(u.id, role),
-      saved => `Đã đổi vai trò ${saved.email} thành ${ROLE_LABELS[saved.role]}.`)
+    setConfirmState({
+      title: 'Xác nhận đổi vai trò người dùng',
+      message: `Bạn có chắc chắn muốn đổi vai trò của "${u.fullName}" (${u.email}) thành "${ROLE_LABELS[role]}" không?`,
+      confirmLabel: 'Đổi vai trò',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmState(null)
+        await runAction(u, () => adminUserApi.updateRole(u.id, role),
+          saved => `Đã đổi vai trò ${saved.email} thành ${ROLE_LABELS[saved.role]}.`)
+      },
+    })
   }
 
   return (
@@ -122,7 +145,7 @@ export function AdminUsersPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý người dùng & khách hàng (Users)</h1>
+          <h1>Quản lý người dùng & khách hàng</h1>
           <p>Danh sách tài khoản thành viên, lịch sử đặt hàng và kiểm soát quyền truy cập / khóa tài khoản vi phạm.</p>
         </div>
       </div>
@@ -139,7 +162,6 @@ export function AdminUsersPage() {
             value={search}
             onChange={e => setSearch(e.target.value)}
             className={styles.searchInput}
-            style={{ minWidth: '300px' }}
           />
 
           <select
@@ -152,8 +174,8 @@ export function AdminUsersPage() {
             aria-label="Lọc theo trạng thái"
           >
             <option value="ALL">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-            <option value="LOCKED">Đang bị khóa (LOCKED)</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="LOCKED">Đang bị khóa</option>
           </select>
 
           <select
@@ -185,16 +207,21 @@ export function AdminUsersPage() {
 
       {/* Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '25%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '17%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Họ và tên</th>
-              <th>Email</th>
-              <th>Số điện thoại</th>
+              <th>Liên hệ</th>
               <th>Vai trò</th>
-              <th>Số đơn đã mua</th>
-              <th>Tổng chi tiêu</th>
-              <th>Ngày tham gia</th>
+              <th>Đơn / Chi tiêu</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
@@ -202,14 +229,14 @@ export function AdminUsersPage() {
           <tbody>
             {loadState.status === 'loading' && (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
                   Đang tải danh sách tài khoản...
                 </td>
               </tr>
             )}
             {loadState.status === 'ready' && users.length === 0 && (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--ts-color-muted)' }}>
                   Không có tài khoản phù hợp.
                 </td>
               </tr>
@@ -223,15 +250,23 @@ export function AdminUsersPage() {
                   <td>
                     <strong style={{ fontSize: '14px' }}>{u.fullName}</strong>
                     {isSelf && <span className={styles.subText}>(bạn)</span>}
+                    <span className={styles.subText}>Tham gia: {formatDate(u.createdAt)}</span>
                   </td>
-                  <td>{u.email}</td>
-                  <td><code>{u.phone}</code></td>
+                  <td>
+                    <div className={styles.productMeta}>
+                      <span>{u.email}</span>
+                      <span className={styles.subText}><code>{u.phone}</code></span>
+                    </div>
+                  </td>
                   <td>
                     <span className={`${styles.badge} ${ROLE_BADGE[u.role] ?? ''}`}>{ROLE_LABELS[u.role] ?? u.role}</span>
                   </td>
-                  <td><strong>{u.orderCount}</strong> đơn</td>
-                  <td><strong>{currency.format(u.totalSpent)}</strong></td>
-                  <td>{formatDate(u.createdAt)}</td>
+                  <td>
+                    <div className={styles.productMeta}>
+                      <span><strong>{u.orderCount}</strong> đơn</span>
+                      <span className={styles.subText}><strong>{currency.format(u.totalSpent)}</strong></span>
+                    </div>
+                  </td>
                   <td>
                     <span className={`${styles.badge} ${u.status === 'ACTIVE' ? styles.badgeActive : styles.badgeLocked}`}>
                       {u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã bị khóa'}
@@ -291,6 +326,16 @@ export function AdminUsersPage() {
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

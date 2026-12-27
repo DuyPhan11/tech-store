@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { adminBranchApi } from '../../../lib/api/adminBranchApi'
 import { adminStaffApi } from '../../../lib/api/adminStaffApi'
 import { ApiError } from '../../../lib/api/apiClient'
+import { ConfirmDialog, type PendingConfirm } from '../../../components/ui/ConfirmDialog'
 import type { AdminStaff } from '../staff/adminStaffTypes'
 import { PHONE_PATTERN, extractCity, type AdminBranch, type BranchStatus } from './adminBranchTypes'
 import styles from '../Admin.module.css'
@@ -36,6 +37,7 @@ export function AdminBranchesPage() {
 
   const [toast, setToast] = useState('')
   const [pageError, setPageError] = useState('')
+  const [confirmState, setConfirmState] = useState<PendingConfirm | null>(null)
 
   // Modal đặt quản lý chi nhánh (UC16)
   const [managerBranch, setManagerBranch] = useState<AdminBranch | null>(null)
@@ -124,20 +126,32 @@ export function AdminBranchesPage() {
     }
   }
 
-  const handleToggleStatus = async (branch: AdminBranch) => {
+  const handleToggleStatus = (branch: AdminBranch) => {
     if (pendingStatusId !== null) return
     const nextStatus: BranchStatus = branch.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
-    setPendingStatusId(branch.id)
-    setPageError('')
-    try {
-      const saved = await adminBranchApi.updateStatus(branch.id, nextStatus)
-      setBranches(prev => prev.map(b => (b.id === saved.id ? saved : b)))
-      setToast('Đã cập nhật trạng thái chi nhánh!')
-    } catch (err) {
-      setPageError(errorMessage(err))
-    } finally {
-      setPendingStatusId(null)
-    }
+    const isPausing = nextStatus === 'INACTIVE'
+    setConfirmState({
+      title: isPausing ? 'Xác nhận tạm dừng chi nhánh' : 'Xác nhận kích hoạt chi nhánh',
+      message: isPausing
+        ? `Bạn có chắc chắn muốn tạm dừng hoạt động chi nhánh "${branch.name}" không?`
+        : `Bạn có chắc chắn muốn kích hoạt lại chi nhánh "${branch.name}" không?`,
+      confirmLabel: isPausing ? 'Tạm dừng' : 'Kích hoạt',
+      tone: isPausing ? 'danger' : 'primary',
+      onConfirm: async () => {
+        setPendingStatusId(branch.id)
+        setPageError('')
+        try {
+          const saved = await adminBranchApi.updateStatus(branch.id, nextStatus)
+          setBranches(prev => prev.map(b => (b.id === saved.id ? saved : b)))
+          setToast('Đã cập nhật trạng thái chi nhánh!')
+        } catch (err) {
+          setPageError(errorMessage(err))
+        } finally {
+          setPendingStatusId(null)
+          setConfirmState(null)
+        }
+      },
+    })
   }
 
   // ---------------- Quản lý chi nhánh (UC16, ADR-029) ----------------
@@ -184,7 +198,7 @@ export function AdminBranchesPage() {
       {/* Header */}
       <div className={styles.pageHeader}>
         <div className={styles.headerText}>
-          <h1>Quản lý chi nhánh cửa hàng (Branches)</h1>
+          <h1>Quản lý chi nhánh cửa hàng</h1>
           <p>Mạng lưới showroom trải nghiệm công nghệ, thông tin liên hệ và trạng thái mở cửa của từng cơ sở.</p>
         </div>
         <div className={styles.headerActions}>
@@ -206,7 +220,16 @@ export function AdminBranchesPage() {
 
       {/* Table */}
       <div className={styles.tableWrapper}>
-        <table className={styles.dataTable}>
+        <table className={`${styles.dataTable} ${styles.tableFixed}`}>
+          <colgroup>
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '22%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '16%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Tên chi nhánh</th>
@@ -404,6 +427,16 @@ export function AdminBranchesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

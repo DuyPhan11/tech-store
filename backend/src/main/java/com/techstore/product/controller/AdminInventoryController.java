@@ -31,8 +31,10 @@ public class AdminInventoryController {
 
     @GetMapping
     public ResponseEntity<List<InventoryItemResponse>> list(@RequestParam(required = false) Long branchId,
+                                                            @RequestParam(required = false) Long categoryId,
+                                                            @RequestParam(required = false) Long brandId,
                                                             @RequestParam(required = false) String q) {
-        return ResponseEntity.ok(inventoryAdminService.listInventories(branchId, q));
+        return ResponseEntity.ok(inventoryAdminService.listInventories(branchId, categoryId, brandId, q));
     }
 
     @GetMapping("/branches")

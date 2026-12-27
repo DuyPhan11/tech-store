@@ -180,6 +180,32 @@ public class AdminBranchControllerTest {
     }
 
     @Test
+    @DisplayName("Tên chi nhánh trùng (không phân biệt hoa thường) khi tạo/sửa → 409; giữ nguyên tên khi sửa → 200")
+    void duplicateBranchNameReturns409() throws Exception {
+        Branch branch = branchWithStock();
+
+        // Tạo trùng tên đã có ("Chi nhánh Quận 1") -> 409
+        createBranch(adminToken, body("  chi nhánh quận 1  ", "02811119999", "99 Lê Lợi, TP.HCM"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("đã tồn tại")));
+
+        // Đổi tên branch trùng sang tên của chi nhánh khác -> 409
+        mockMvc.perform(put("/api/admin/branches/{id}", branch.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body("CHI NHÁNH QUẬN 7", "02899998888", "1 Đường Test, Quận 3, TP.HCM"))))
+                .andExpect(status().isConflict());
+
+        // Giữ nguyên tên hiện tại nhưng đổi SĐT -> 200
+        mockMvc.perform(put("/api/admin/branches/{id}", branch.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body(branch.getName(), "02899990000", branch.getAddress()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value("02899990000"));
+    }
+
+    @Test
     @DisplayName("Validate: thiếu tên/địa chỉ, phone sai định dạng, tên quá dài → 400 với errors.{field}")
     void invalidBodyReturns400() throws Exception {
         createBranch(adminToken, body("  ", "abc", ""))

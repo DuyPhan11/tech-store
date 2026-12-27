@@ -13,7 +13,6 @@ export function RegisterPage() {
   const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [subscribeNewsletter, setSubscribeNewsletter] = useState(true)
 
   const [error, setError] = useState<string | null>(null)
   const [otpNotice, setOtpNotice] = useState<string | null>(null)
@@ -236,15 +235,6 @@ export function RegisterPage() {
                   {otpNotice && <span className={styles.otpNotice}>{otpNotice}</span>}
                 </div>
               </div>
-
-              <label className={styles.newsletterCheckbox}>
-                <input
-                  type="checkbox"
-                  checked={subscribeNewsletter}
-                  onChange={e => setSubscribeNewsletter(e.target.checked)}
-                />
-                <span>Đăng ký nhận bản tin khuyến mãi & công nghệ mới</span>
-              </label>
             </fieldset>
 
             <fieldset className={styles.formSection}>

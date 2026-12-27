@@ -22,13 +22,19 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Optional<Inventory> findByProductIdAndBranchIdForUpdate(@Param("productId") Long productId, @Param("branchId") Long branchId);
 
     /**
-     * Danh sách tồn quản trị (UC18): lọc chi nhánh và từ khóa (pattern '%x%' đã lowercase) theo tên hoặc SKU.
+     * Danh sách tồn quản trị (UC18): lọc chi nhánh, danh mục (bao gồm danh mục con), hãng và từ khóa tên/SKU.
      */
-    @Query("SELECT i FROM Inventory i JOIN FETCH i.product p JOIN FETCH i.branch b "
+    @Query("SELECT i FROM Inventory i JOIN FETCH i.product p JOIN FETCH p.category c LEFT JOIN c.parent cp "
+            + "JOIN FETCH p.brand br JOIN FETCH i.branch b "
             + "WHERE (:branchId IS NULL OR b.id = :branchId) "
+            + "AND (:categoryId IS NULL OR c.id = :categoryId OR cp.id = :categoryId) "
+            + "AND (:brandId IS NULL OR br.id = :brandId) "
             + "AND (:pattern IS NULL OR LOWER(p.name) LIKE :pattern OR LOWER(p.sku) LIKE :pattern) "
             + "ORDER BY p.name ASC, b.id ASC")
-    List<Inventory> searchForAdmin(@Param("branchId") Long branchId, @Param("pattern") String pattern);
+    List<Inventory> searchForAdmin(@Param("branchId") Long branchId,
+                                   @Param("categoryId") Long categoryId,
+                                   @Param("brandId") Long brandId,
+                                   @Param("pattern") String pattern);
 
     /** Tổng tồn theo sản phẩm ở các chi nhánh có trạng thái cho trước (UC11, chỉ đọc). Mỗi phần tử: [productId, sum]. */
     @Query("SELECT i.product.id, SUM(i.quantity) FROM Inventory i WHERE i.branch.status = :status GROUP BY i.product.id")

@@ -13,7 +13,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { path: '/admin', label: 'Tổng quan (Dashboard)', icon: 'overview' },
+  { path: '/admin', label: 'Tổng quan', icon: 'overview' },
   { path: '/admin/products', label: 'Sản phẩm', icon: 'products' },
   { path: '/admin/orders', label: 'Đơn hàng', icon: 'orders' },
   { path: '/admin/inventory', label: 'Kho hàng & Tồn kho', icon: 'inventory' },
@@ -25,12 +25,23 @@ const navItems: NavItem[] = [
   { path: '/admin/reviews', label: 'Kiểm duyệt đánh giá', icon: 'reviews', adminOnly: true },
 ]
 
-function AdminNavigation({ currentPath, onItemClick }: { currentPath: string; onItemClick?: () => void }) {
+function AdminNavigation({
+  currentPath,
+  showAdminOnly,
+  onLogout,
+  onItemClick,
+}: {
+  currentPath: string
+  showAdminOnly: boolean
+  onLogout: () => void
+  onItemClick?: () => void
+}) {
   const navigate = useNavigate()
+  const visibleItems = navItems.filter(item => !item.adminOnly || showAdminOnly)
 
   return (
     <nav aria-label="Điều hướng quản trị" className={styles.adminNav}>
-      {navItems.map(item => {
+      {visibleItems.map(item => {
         const isActive = currentPath === item.path
         return (
           <a
@@ -50,18 +61,30 @@ function AdminNavigation({ currentPath, onItemClick }: { currentPath: string; on
         )
       })}
 
-      <div style={{ margin: '16px 8px 8px 8px', borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '12px' }}>
+      <div className={styles.adminSidebarFooter}>
+        <button
+          type="button"
+          className={styles.sidebarLogoutBtn}
+          onClick={() => {
+            onLogout()
+            onItemClick?.()
+          }}
+        >
+          <LayoutIcon name="logout" />
+          <span>Đăng xuất</span>
+        </button>
+
         <a
           href="/"
+          className={styles.sidebarStoreLink}
           onClick={e => {
             e.preventDefault()
             navigate('/')
             onItemClick?.()
           }}
-          style={{ background: '#f5f7ff', color: 'var(--ts-color-primary)', fontWeight: 600 }}
         >
           <LayoutIcon name="store" />
-          <span>Về cửa hàng (Website)</span>
+          <span>Về cửa hàng</span>
         </a>
       </div>
     </nav>
@@ -73,6 +96,7 @@ export function AdminLayout({ children }: PropsWithChildren) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, logout } = useAuth()
+  const showAdminOnly = Boolean(user?.roles.includes('ROLE_ADMIN'))
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 768px)')
@@ -88,16 +112,13 @@ export function AdminLayout({ children }: PropsWithChildren) {
       ? 'Nhân viên'
       : 'Quản trị viên'
 
-  const initials = displayName
-    .split(' ')
-    .filter(Boolean)
-    .map(w => w[0])
-    .slice(-2)
-    .join('')
-    .toUpperCase() || 'MA'
-
   const currentItem = navItems.find(item => item.path === location.pathname)
   const crumbTitle = currentItem ? currentItem.label : 'Tổng quan'
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
 
   return (
     <div className={styles.admin}>
@@ -110,7 +131,7 @@ export function AdminLayout({ children }: PropsWithChildren) {
           </svg>
           <strong style={{ margin: 0, fontSize: '18px', color: '#0F172A', fontWeight: 700 }}>Tech Store</strong>
         </div>
-        <AdminNavigation currentPath={location.pathname} />
+        <AdminNavigation currentPath={location.pathname} showAdminOnly={showAdminOnly} onLogout={handleLogout} />
       </aside>
 
       <div className={styles.workspace}>
@@ -133,32 +154,10 @@ export function AdminLayout({ children }: PropsWithChildren) {
           </div>
 
           <div className={styles.adminUserSection}>
-            <span aria-hidden="true" className={styles.avatar} style={{ overflow: 'hidden' }}>
-              {user?.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={displayName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%', display: 'block' }}
-                />
-              ) : (
-                initials
-              )}
-            </span>
             <div className={styles.identity}>
               <strong>{displayName}</strong>
               <small>{roleLabel}</small>
             </div>
-
-            <Button
-              variant="outline"
-              onClick={() => {
-                logout()
-                navigate('/login')
-              }}
-              className={styles.logoutBtn}
-            >
-              Đăng xuất
-            </Button>
           </div>
         </header>
 
@@ -177,7 +176,12 @@ export function AdminLayout({ children }: PropsWithChildren) {
           <h2 id="menu-title">Quản trị</h2>
           <Button variant="secondary" onClick={() => menu.current?.close()}>Đóng</Button>
         </header>
-        <AdminNavigation currentPath={location.pathname} onItemClick={() => menu.current?.close()} />
+        <AdminNavigation
+          currentPath={location.pathname}
+          showAdminOnly={showAdminOnly}
+          onLogout={handleLogout}
+          onItemClick={() => menu.current?.close()}
+        />
       </dialog>
     </div>
   )

@@ -9,6 +9,7 @@ import com.techstore.coupon.entity.DiscountType;
 import com.techstore.coupon.repository.CouponRepository;
 import com.techstore.product.entity.ActiveStatus;
 import com.techstore.product.entity.Branch;
+import com.techstore.product.entity.Category;
 import com.techstore.product.entity.Inventory;
 import com.techstore.product.entity.Product;
 import com.techstore.product.entity.ProductImage;
@@ -17,8 +18,6 @@ import com.techstore.product.repository.InventoryRepository;
 import com.techstore.product.repository.ProductImageRepository;
 import com.techstore.product.repository.ProductRepository;
 import jakarta.persistence.criteria.JoinType;
-import jakarta.persistence.criteria.Predicate;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
@@ -27,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,14 +44,25 @@ public class ChatServiceImpl implements ChatService {
     private static final int MAX_HISTORY_MESSAGES = 6;
     private static final int MAX_REQUESTS_PER_MINUTE = 20;
 
-    private static final Pattern MILLION_PRICE_PATTERN = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:triệu|trieu|tr|m)\\b");
+    private static final Pattern RANGE_PRICE_PATTERN = Pattern.compile("(?:tu|khoang|tam)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:-|den|toi)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr|m)?");
+    private static final Pattern UNDER_PRICE_PATTERN = Pattern.compile("(?:duoi|<=|<|toi da)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr|m)?");
+    private static final Pattern OVER_PRICE_PATTERN = Pattern.compile("(?:tren|>=|>|tu)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr|m)?");
+    private static final Pattern MILLION_PRICE_PATTERN = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr|m)\\b");
+
+    private static final Set<String> KNOWN_SHORT_TECH_TOKENS = Set.of("lg", "hp", "m1", "m2", "m3", "m4", "i3", "i5", "i7", "i9", "4k", "2k");
+
     private static final Set<String> STOPWORDS = Set.of(
-            "mình", "minh", "bạn", "ban", "tôi", "toi", "em", "anh", "chị", "chi", "shop", "cửa", "hàng",
-            "tech", "store", "cần", "can", "muốn", "muon", "mua", "tư", "vấn", "tu", "van", "gợi", "ý",
-            "cho", "với", "voi", "của", "cua", "có", "co", "nào", "nao", "không", "khong", "dưới", "duoi",
-            "trên", "tren", "tầm", "tam", "khoảng", "khoang", "giá", "gia", "bao", "nhiêu", "nhieu",
-            "sản", "phẩm", "san", "pham", "mẫu", "mau", "tốt", "tot", "nhất", "nhat", "nên", "nen",
-            "triệu", "trieu", "tr", "đồng", "dong", "vnd", "giúp", "giup", "về", "ve", "là", "la", "ở", "o"
+            "minh", "ban", "toi", "em", "anh", "chi", "shop", "cua", "hang", "tech", "store", "techstore",
+            "can", "muon", "mua", "tu", "van", "goi", "y", "cho", "voi", "co", "nao", "khong",
+            "duoi", "tren", "tam", "khoang", "gia", "bao", "nhieu", "san", "pham", "mau", "tot", "nhat",
+            "nen", "trieu", "dong", "vnd", "giup", "ve", "la", "o", "thi", "gi", "hop", "ly", "may",
+            "duoc", "nhung", "cac", "cai", "nhu", "the", "sao", "nhe", "a", "oi", "tai", "xem", "tim",
+            "dung", "lam", "viec", "hoc", "tap", "choi", "train", "phan", "mem", "he", "thong", "chip"
+    );
+
+    private static final List<String> KNOWN_BRAND_SLUGS = List.of(
+            "apple", "samsung", "asus", "acer", "lenovo", "dell", "hp", "msi",
+            "lg", "aoc", "logitech", "dareu", "havit", "sony", "soundmax", "xiaomi", "oppo", "nova"
     );
 
     private final ProductRepository productRepository;
@@ -85,11 +96,19 @@ public class ChatServiceImpl implements ChatService {
         enforceRateLimit(clientIp);
 
         String message = request.message().trim();
-        String lower = message.toLowerCase(Locale.ROOT);
+        String norm = removeDiacritics(message);
 
-        List<Product> retrieved = retrieveRelevantProducts(lower);
+        QueryIntent intent = analyzeIntent(norm);
+        List<Product> allActive = loadAllActiveProducts();
+        List<Product> retrieved = retrieveRelevantProducts(allActive, intent);
         List<ChatProductSuggestion> allSuggestions = retrieved.stream()
                 .map(this::toSuggestion)
+                .toList();
+        List<String> activeCategoryNames = allActive.stream()
+                .map(Product::getCategory)
+                .filter(Objects::nonNull)
+                .map(Category::getName)
+                .distinct()
                 .toList();
 
         List<Branch> activeBranches = branchRepository.findAll().stream()
@@ -105,19 +124,23 @@ public class ChatServiceImpl implements ChatService {
                 .limit(5)
                 .toList();
 
-        String systemPrompt = buildSystemPrompt(allSuggestions, activeBranches, activeCoupons);
+        String systemPrompt = buildSystemPrompt(allSuggestions, activeCategoryNames, activeBranches, activeCoupons);
         List<ChatMessageDto> recentHistory = trimHistory(request.history());
 
         Optional<String> aiReply = geminiClient.generateReply(systemPrompt, recentHistory, message);
         boolean usedAi = aiReply.isPresent();
-        String replyText = aiReply.orElseGet(() -> buildFallbackReply(lower, allSuggestions, activeBranches, activeCoupons));
+        String replyText = aiReply.orElseGet(() -> buildSmartFallbackReply(norm, intent, allSuggestions, activeBranches, activeCoupons));
 
-        boolean showProducts = shouldAttachProductCards(lower, replyText);
+        List<ChatProductSuggestion> orderedSuggestions = usedAi
+                ? rankByReplyMentions(allSuggestions, replyText)
+                : allSuggestions;
+        boolean showProducts = shouldAttachProductCards(norm, intent, orderedSuggestions, replyText);
         List<ChatProductSuggestion> cards = showProducts
-                ? allSuggestions.stream().limit(MAX_SUGGESTED_CARDS).toList()
+                ? orderedSuggestions.stream().limit(MAX_SUGGESTED_CARDS).toList()
                 : List.of();
 
-        return new ChatResponse(replyText, cards, usedAi);
+        List<String> quickReplies = buildQuickReplies(norm, intent);
+        return new ChatResponse(replyText, cards, usedAi, quickReplies);
     }
 
     private void enforceRateLimit(String clientIp) {
@@ -147,111 +170,377 @@ public class ChatServiceImpl implements ChatService {
         return history.subList(start, history.size());
     }
 
-    private List<Product> retrieveRelevantProducts(String lowerMessage) {
-        BigDecimal maxPrice = extractMaxPrice(lowerMessage);
-        BigDecimal minPrice = extractMinPrice(lowerMessage);
-        List<String> keywords = extractKeywords(lowerMessage);
+    static String removeDiacritics(String text) {
+        if (text == null) return "";
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return normalized.replace('đ', 'd').replace('Đ', 'd')
+                .toLowerCase(Locale.ROOT)
+                .trim();
+    }
 
-        // 1. Thử truy vấn kết hợp từ khóa + khoảng giá
-        if (!keywords.isEmpty() || maxPrice != null || minPrice != null) {
-            List<Product> matched = queryProducts(keywords, minPrice, maxPrice);
-            if (!matched.isEmpty()) {
-                return matched;
-            }
-            // 2. Nếu quá chặt, thử nới lỏng từ khóa và giữ khoảng giá (hoặc giữ từ khóa bỏ giá)
-            if (!keywords.isEmpty() && (maxPrice != null || minPrice != null)) {
-                List<Product> byKeywordOnly = queryProducts(keywords, null, null);
-                if (!byKeywordOnly.isEmpty()) {
-                    return byKeywordOnly;
-                }
-            }
-            if (maxPrice != null || minPrice != null) {
-                List<Product> byPriceOnly = queryProducts(List.of(), minPrice, maxPrice);
-                if (!byPriceOnly.isEmpty()) {
-                    return byPriceOnly;
+    private QueryIntent analyzeIntent(String norm) {
+        Set<String> targetCategories = detectCategorySlugs(norm);
+        List<String> brandSlugs = detectBrands(norm);
+
+        boolean highPerf = norm.contains("train ai") || norm.contains("hoc may") || norm.contains("deep learning")
+                || norm.contains("machine learning") || norm.contains("do hoa") || norm.contains("render")
+                || norm.contains("gaming") || norm.contains("cao cap") || norm.contains("flagship")
+                || norm.contains("cau hinh cao") || norm.contains("manh nhat");
+
+        boolean cheap = norm.contains("gia re") || norm.contains("re nhat") || norm.contains("gia tot")
+                || norm.contains("tiet kiem") || norm.contains("sinh vien") || norm.contains("hoc sinh")
+                || norm.contains("van phong") || norm.contains("binh dan");
+
+        BigDecimal minPrice = null;
+        BigDecimal maxPrice = null;
+
+        Matcher rangeM = RANGE_PRICE_PATTERN.matcher(norm);
+        if (rangeM.find()) {
+            minPrice = toVnd(rangeM.group(1));
+            maxPrice = toVnd(rangeM.group(2));
+        } else {
+            Matcher underM = UNDER_PRICE_PATTERN.matcher(norm);
+            if (underM.find()) {
+                maxPrice = toVnd(underM.group(1));
+            } else {
+                Matcher overM = OVER_PRICE_PATTERN.matcher(norm);
+                if (overM.find()) {
+                    minPrice = toVnd(overM.group(1));
+                } else {
+                    Matcher exactM = MILLION_PRICE_PATTERN.matcher(norm);
+                    if (exactM.find()) {
+                        double millions = parseMillions(exactM.group(1));
+                        if (norm.contains("tam") || norm.contains("khoang") || norm.contains("gia")) {
+                            minPrice = BigDecimal.valueOf(Math.max(0, Math.round((millions - 3.0) * 1_000_000)));
+                            maxPrice = BigDecimal.valueOf(Math.round((millions + 3.0) * 1_000_000));
+                        } else {
+                            maxPrice = BigDecimal.valueOf(Math.round(millions * 1_000_000));
+                        }
+                    }
                 }
             }
         }
 
-        // 3. Fallback: lấy Top 8 sản phẩm ACTIVE mới nhất để AI nắm danh mục đang bán
-        return productRepository.findAll(
-                (root, query, cb) -> cb.equal(root.get("status"), ActiveStatus.ACTIVE),
-                PageRequest.of(0, MAX_PRODUCTS_IN_CONTEXT, Sort.by(Sort.Direction.DESC, "id"))
-        ).getContent();
+        List<String> keywords = extractMeaningfulKeywords(norm);
+        boolean knowledgeOnly = isTechKnowledgeQuestion(norm);
+        return new QueryIntent(targetCategories, brandSlugs, keywords, minPrice, maxPrice, highPerf, cheap, knowledgeOnly);
     }
 
-    private List<Product> queryProducts(List<String> keywords, BigDecimal minPrice, BigDecimal maxPrice) {
-        Specification<Product> spec = (root, query, cb) -> {
+    private Set<String> detectCategorySlugs(String norm) {
+        Set<String> cats = new LinkedHashSet<>();
+
+        // Kiểm tra phụ kiện / âm thanh / màn hình / tablet trước để tránh nhầm iPad -> iPhone hay Chuột máy tính -> Laptop
+        if (norm.contains("tai nghe") || norm.contains("headphone") || norm.contains("earphone")
+                || norm.contains("airpods") || norm.contains("chup tai") || norm.contains("true wireless")) {
+            cats.add("tai-nghe");
+        }
+        if (norm.contains("loa") || norm.contains("soundbar") || norm.contains("am thanh") || norm.contains("audio")) {
+            cats.add("loa");
+            cats.add("am-thanh");
+        }
+        if (norm.contains("ban phim") || norm.contains("keyboard") || norm.contains("co ")) {
+            if (norm.contains("ban phim") || norm.contains("keyboard")) {
+                cats.add("ban-phim");
+            }
+        }
+        if (norm.contains("chuot") || norm.contains("mouse")) {
+            cats.add("chuot-may-tinh");
+        }
+        if (norm.contains("phu kien")) {
+            cats.add("phu-kien");
+            cats.add("ban-phim");
+            cats.add("chuot-may-tinh");
+        }
+        if (norm.contains("man hinh") || norm.contains("monitor") || norm.contains("tan so quet") || norm.contains("hz")) {
+            cats.add("man-hinh");
+            cats.add("man-hinh-gaming");
+            cats.add("man-hinh-van-phong");
+        }
+        if (norm.contains("may tinh bang") || norm.contains("may tinh ban") || norm.contains("tablet")
+                || norm.contains("ipad") || norm.contains("galaxy tab")) {
+            cats.add("may-tinh-bang");
+        }
+        // Bao gồm các lỗi gõ Telex phổ biến như "dien thoat", "dienthoai", "dien thoa..."
+        if (norm.contains("dien thoai") || norm.contains("dien thoa") || norm.contains("dienthoa")
+                || norm.contains("smartphone") || norm.contains("smart phone") || norm.contains("iphone")
+                || norm.contains("galaxy a") || norm.contains("galaxy s") || norm.contains("galaxy z")
+                || norm.contains("redmi") || norm.contains("oppo") || norm.contains("vivo")) {
+            cats.add("dien-thoai");
+            cats.add("dien-thoai-iphone");
+            cats.add("dien-thoai-android");
+        }
+
+        // Laptop & các nhu cầu máy tính (kể cả lỗi gõ lapotp/latop)
+        boolean mentionsComputerHardware = norm.contains("laptop") || norm.contains("lap top")
+                || norm.contains("lapotp") || norm.contains("latop") || norm.contains("macbook")
+                || norm.contains("vivobook") || norm.contains("zenbook") || norm.contains("thinkpad")
+                || norm.contains("legion") || norm.contains("ideapad") || norm.contains("nitro") || norm.contains("predator")
+                || norm.contains("train ai") || norm.contains("hoc may") || norm.contains("deep learning")
+                || norm.contains("lap trinh") || norm.contains("code") || norm.contains("do hoa")
+                || ((norm.contains("may tinh") || containsWholeWord(norm, "may"))
+                && !norm.contains("may tinh bang") && !norm.contains("chuot may tinh"));
+
+        if (mentionsComputerHardware && cats.isEmpty()) {
+            cats.add("laptop");
+        } else if (norm.contains("laptop") || norm.contains("macbook") || norm.contains("train ai")) {
+            cats.add("laptop");
+        }
+
+        return cats;
+    }
+
+    private List<String> detectBrands(String norm) {
+        List<String> brands = new ArrayList<>();
+        if (norm.contains("apple") || norm.contains("iphone") || norm.contains("macbook") || norm.contains("ipad")) {
+            brands.add("apple");
+        }
+        if (norm.contains("samsung") || norm.contains("galaxy")) brands.add("samsung");
+        if (norm.contains("asus") || norm.contains("rog") || norm.contains("tuf") || norm.contains("vivobook") || norm.contains("zenbook")) {
+            brands.add("asus");
+        }
+        if (norm.contains("acer") || norm.contains("nitro") || norm.contains("aspire") || norm.contains("predator")) {
+            brands.add("acer");
+        }
+        if (norm.contains("lenovo") || norm.contains("thinkpad") || norm.contains("legion") || norm.contains("ideapad") || norm.contains("loq")) {
+            brands.add("lenovo");
+        }
+        for (String b : KNOWN_BRAND_SLUGS) {
+            if (!brands.contains(b) && containsWholeWord(norm, b)) {
+                brands.add(b);
+            }
+        }
+        return brands;
+    }
+
+    private static boolean containsWholeWord(String text, String word) {
+        return Pattern.compile("\\b" + Pattern.quote(word) + "\\b").matcher(text).find();
+    }
+
+    private static double parseMillions(String raw) {
+        return Double.parseDouble(raw.replace(',', '.'));
+    }
+
+    private static BigDecimal toVnd(String rawMillions) {
+        return BigDecimal.valueOf(Math.round(parseMillions(rawMillions) * 1_000_000));
+    }
+
+    private List<String> extractMeaningfulKeywords(String norm) {
+        String cleaned = MILLION_PRICE_PATTERN.matcher(norm).replaceAll(" ")
+                .replaceAll("[^a-z0-9\\s]", " ");
+        List<String> tokens = new ArrayList<>();
+        for (String tok : cleaned.split("\\s+")) {
+            if (tok.isBlank() || STOPWORDS.contains(tok) || tok.matches("\\d+")) continue;
+            if (tok.length() >= 3 || KNOWN_SHORT_TECH_TOKENS.contains(tok)) {
+                tokens.add(tok);
+            }
+            if (tokens.size() >= 5) break;
+        }
+        return tokens;
+    }
+
+    private boolean isTechKnowledgeQuestion(String norm) {
+        boolean asksDefinition = norm.contains("la gi") || norm.contains("nghia la")
+                || norm.contains("khac nhau") || norm.contains("phan biet") || norm.contains("nhu the nao");
+        boolean asksShopping = norm.contains("mua") || norm.contains("goi y") || norm.contains("tu van")
+                || norm.contains("gia") || norm.contains("trieu") || norm.contains("nao hop ly")
+                || norm.contains("mau nao") || norm.contains("ban khong") || norm.contains("con hang");
+        return asksDefinition && !asksShopping;
+    }
+
+    private List<Product> loadAllActiveProducts() {
+        Specification<Product> activeSpec = (root, query, cb) -> {
             if (query != null && query.getResultType() != Long.class) {
+                var catFetch = root.fetch("category", JoinType.LEFT);
+                catFetch.fetch("parent", JoinType.LEFT);
                 root.fetch("brand", JoinType.LEFT);
-                root.fetch("category", JoinType.LEFT);
             }
-            List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("status"), ActiveStatus.ACTIVE));
-
-            if (minPrice != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("price"), minPrice));
-            }
-            if (maxPrice != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("price"), maxPrice));
-            }
-            if (!keywords.isEmpty()) {
-                List<Predicate> keywordOrs = new ArrayList<>();
-                for (String kw : keywords) {
-                    String pattern = "%" + kw + "%";
-                    keywordOrs.add(cb.like(cb.lower(root.get("name")), pattern));
-                    keywordOrs.add(cb.like(cb.lower(root.join("brand", JoinType.LEFT).get("name")), pattern));
-                    keywordOrs.add(cb.like(cb.lower(root.join("category", JoinType.LEFT).get("name")), pattern));
-                }
-                predicates.add(cb.or(keywordOrs.toArray(Predicate[]::new)));
-            }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return cb.equal(root.get("status"), ActiveStatus.ACTIVE);
         };
-
-        Sort sort = maxPrice != null
-                ? Sort.by(Sort.Direction.DESC, "price")
-                : Sort.by(Sort.Direction.ASC, "price");
-
-        return productRepository.findAll(spec, PageRequest.of(0, MAX_PRODUCTS_IN_CONTEXT, sort)).getContent();
+        return productRepository.findAll(activeSpec, Sort.by(Sort.Direction.DESC, "id"));
     }
 
-    private BigDecimal extractMaxPrice(String lower) {
-        if (lower.contains("trên ") || lower.contains("tren ") || lower.contains("từ ") || lower.contains("tu ")) {
-            if (!lower.contains("dưới") && !lower.contains("duoi") && !lower.contains("tầm") && !lower.contains("tam") && !lower.contains("khoảng")) {
-                return null;
+    private List<Product> retrieveRelevantProducts(List<Product> allActive, QueryIntent intent) {
+        if (allActive.isEmpty()) {
+            return List.of();
+        }
+
+        if (intent.isBroadCatalogRequest()) {
+            return selectDiverseProducts(allActive);
+        }
+
+        boolean hasStructuredFilter = !intent.categorySlugs().isEmpty()
+                || !intent.brandSlugs().isEmpty()
+                || intent.minPrice() != null
+                || intent.maxPrice() != null
+                || intent.highPerformanceIntent()
+                || intent.cheapIntent();
+
+        // Chỉ chạy lọc cấu trúc khi thực sự có danh mục/hãng/tầm giá; tránh quét toàn DB -> lấy 8 chuột/phụ kiện cuối bảng
+        if (hasStructuredFilter) {
+            List<Product> strict = filterAndRank(allActive, intent, true, true, true);
+            if (!strict.isEmpty()) {
+                return strict;
+            }
+            if (intent.minPrice() != null || intent.maxPrice() != null) {
+                List<Product> relaxedPrice = filterAndRank(allActive, intent, true, true, false);
+                if (!relaxedPrice.isEmpty()) {
+                    return relaxedPrice;
+                }
+            }
+            if (!intent.brandSlugs().isEmpty() && !intent.categorySlugs().isEmpty()) {
+                List<Product> catOnly = filterAndRank(allActive, intent, true, false, false);
+                if (!catOnly.isEmpty()) {
+                    return catOnly;
+                }
             }
         }
-        Matcher m = MILLION_PRICE_PATTERN.matcher(lower);
-        if (m.find()) {
-            double millions = Double.parseDouble(m.group(1).replace(',', '.'));
-            if (lower.contains("tầm") || lower.contains("tam") || lower.contains("khoảng") || lower.contains("khoang")) {
-                millions += 2.0;
+        if (!intent.keywords().isEmpty()) {
+            List<Product> byKw = filterByKeywordsOnly(allActive, intent.keywords());
+            if (!byKw.isEmpty()) {
+                return byKw;
             }
-            return BigDecimal.valueOf(Math.round(millions * 1_000_000));
         }
-        return null;
+        return selectDiverseProducts(allActive);
     }
 
-    private BigDecimal extractMinPrice(String lower) {
-        if (lower.contains("trên ") || lower.contains("tren ") || lower.contains("từ ") || lower.contains("tu ")) {
-            Matcher m = MILLION_PRICE_PATTERN.matcher(lower);
-            if (m.find()) {
-                double millions = Double.parseDouble(m.group(1).replace(',', '.'));
-                return BigDecimal.valueOf(Math.round(millions * 1_000_000));
-            }
+    private List<Product> filterAndRank(
+            List<Product> allActive,
+            QueryIntent intent,
+            boolean useCategory,
+            boolean useBrand,
+            boolean usePrice
+    ) {
+        List<Product> filtered = allActive.stream()
+                .filter(p -> !useCategory || intent.categorySlugs().isEmpty() || matchesCategory(p, intent.categorySlugs()))
+                .filter(p -> !useBrand || intent.brandSlugs().isEmpty() || matchesBrand(p, intent.brandSlugs()))
+                .filter(p -> !usePrice || matchesPrice(p, intent.minPrice(), intent.maxPrice()))
+                .toList();
+
+        if (filtered.isEmpty()) {
+            return List.of();
         }
-        return null;
+
+        Comparator<Product> cmp;
+        if (intent.cheapIntent()) {
+            cmp = Comparator.comparing(Product::getPrice);
+        } else if (intent.highPerformanceIntent() || (intent.maxPrice() != null && !intent.cheapIntent())) {
+            cmp = Comparator.comparing(Product::getPrice).reversed();
+        } else {
+            cmp = Comparator.comparing(Product::getId).reversed();
+        }
+
+        return filtered.stream()
+                .sorted(cmp)
+                .limit(MAX_PRODUCTS_IN_CONTEXT)
+                .toList();
     }
 
-    private List<String> extractKeywords(String lower) {
-        String cleaned = MILLION_PRICE_PATTERN.matcher(lower).replaceAll(" ")
-                .replaceAll("[^\\p{L}\\p{N}\\s]", " ");
-        List<String> result = new ArrayList<>();
-        for (String token : cleaned.split("\\s+")) {
-            if (token.length() >= 2 && !STOPWORDS.contains(token) && !token.matches("\\d+")) {
-                result.add(token);
+    private List<Product> filterByKeywordsOnly(List<Product> allActive, List<String> keywords) {
+        record ScoredProduct(Product product, int hits) {}
+        return allActive.stream()
+                .map(p -> {
+                    String blob = removeDiacritics(
+                            p.getName() + " "
+                                    + (p.getBrand() != null ? p.getBrand().getName() : "") + " "
+                                    + (p.getCategory() != null ? p.getCategory().getName() : "")
+                    );
+                    int hits = 0;
+                    for (String kw : keywords) {
+                        if (containsWholeWord(blob, kw) || (kw.length() >= 4 && blob.contains(kw))) {
+                            hits++;
+                        }
+                    }
+                    return new ScoredProduct(p, hits);
+                })
+                .filter(sp -> sp.hits() > 0)
+                .sorted(Comparator.comparingInt(ScoredProduct::hits).reversed()
+                        .thenComparing(sp -> sp.product().getId(), Comparator.reverseOrder()))
+                .map(ScoredProduct::product)
+                .limit(MAX_PRODUCTS_IN_CONTEXT)
+                .toList();
+    }
+
+    private static boolean matchesCategory(Product p, Set<String> targetSlugs) {
+        Category cat = p.getCategory();
+        if (cat == null) return false;
+        if (targetSlugs.contains(cat.getSlug())) return true;
+        // may-tinh-bang đặt parent là dien-thoai trong seed; không gộp tablet khi khách chỉ tìm điện thoại
+        if ("may-tinh-bang".equals(cat.getSlug())) {
+            return false;
+        }
+        return cat.getParent() != null && targetSlugs.contains(cat.getParent().getSlug());
+    }
+
+    private List<ChatProductSuggestion> rankByReplyMentions(List<ChatProductSuggestion> suggestions, String replyText) {
+        if (suggestions.size() <= 1 || replyText == null || replyText.isBlank()) {
+            return suggestions;
+        }
+        String normReply = removeDiacritics(replyText);
+        return suggestions.stream()
+                .sorted(Comparator.comparingInt((ChatProductSuggestion s) -> mentionScore(s.name(), normReply)).reversed())
+                .toList();
+    }
+
+    private int mentionScore(String productName, String normReply) {
+        String normName = removeDiacritics(productName);
+        if (normName.isBlank()) return 0;
+        if (normReply.contains(normName)) {
+            return 1000;
+        }
+        int score = 0;
+        for (String tok : normName.replaceAll("[^a-z0-9\\s]", " ").split("\\s+")) {
+            if (tok.length() >= 3 && !STOPWORDS.contains(tok) && containsWholeWord(normReply, tok)) {
+                score += tok.length();
             }
-            if (result.size() >= 5) break;
+        }
+        return score;
+    }
+
+    private static boolean matchesBrand(Product p, List<String> brandSlugs) {
+        String brandSlug = p.getBrand() != null && p.getBrand().getSlug() != null
+                ? p.getBrand().getSlug().toLowerCase(Locale.ROOT)
+                : "";
+        String brandName = p.getBrand() != null ? removeDiacritics(p.getBrand().getName()) : "";
+        String prodName = removeDiacritics(p.getName());
+        for (String target : brandSlugs) {
+            if (brandSlug.contains(target) || brandName.contains(target) || containsWholeWord(prodName, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesPrice(Product p, BigDecimal minPrice, BigDecimal maxPrice) {
+        if (p.getPrice() == null) return false;
+        if (minPrice != null && p.getPrice().compareTo(minPrice) < 0) return false;
+        return maxPrice == null || p.getPrice().compareTo(maxPrice) <= 0;
+    }
+
+    private List<Product> selectDiverseProducts(List<Product> allActive) {
+        Map<String, List<Product>> byGroup = new LinkedHashMap<>();
+        for (Product p : allActive) {
+            String key = "other";
+            if (p.getCategory() != null) {
+                key = p.getCategory().getParent() != null
+                        ? p.getCategory().getParent().getSlug()
+                        : p.getCategory().getSlug();
+            }
+            byGroup.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+        }
+
+        List<Product> result = new ArrayList<>();
+        int round = 0;
+        while (result.size() < MAX_PRODUCTS_IN_CONTEXT && round < 4) {
+            boolean added = false;
+            for (List<Product> bucket : byGroup.values()) {
+                if (round < bucket.size() && result.size() < MAX_PRODUCTS_IN_CONTEXT) {
+                    result.add(bucket.get(round));
+                    added = true;
+                }
+            }
+            if (!added) break;
+            round++;
         }
         return result;
     }
@@ -284,27 +573,37 @@ public class ChatServiceImpl implements ChatService {
 
     private String buildSystemPrompt(
             List<ChatProductSuggestion> products,
+            List<String> activeCategoryNames,
             List<Branch> branches,
             List<Coupon> coupons
     ) {
         NumberFormat vnd = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
         StringBuilder sb = new StringBuilder();
+        String categoriesLine = activeCategoryNames.isEmpty()
+                ? "Điện thoại, Máy tính bảng, Laptop, Màn hình, Tai nghe, Loa, Bàn phím, Chuột"
+                : String.join(", ", activeCategoryNames);
         sb.append("""
                 Bạn là Trợ lý tư vấn bán hàng chính thức của cửa hàng công nghệ Tech Store.
                 QUY TẮC BẮT BUỘC:
-                1. CHỈ trả lời các câu hỏi liên quan đến Tech Store: tư vấn/gợi ý sản phẩm, giá bán, tình trạng còn hàng, chi nhánh, giờ mở cửa, giao hàng, thanh toán, hủy đơn và khuyến mãi.
-                2. Nếu người dùng hỏi chủ đề KHÔNG liên quan đến Tech Store (lập trình, giải toán, thời tiết, chính trị, y tế, viết văn, tin tức bên ngoài...), hãy từ chối lịch sự trong 1-2 câu và mời họ hỏi về sản phẩm hoặc dịch vụ của Tech Store.
-                3. CHỈ được gợi ý các sản phẩm có trong danh sách DỮ LIỆU SẢN PHẨM THẬT bên dưới; tuyệt đối không bịa tên sản phẩm, không bịa giá bán hay mã giảm giá ngoài dữ liệu cung cấp.
-                4. Trả lời bằng tiếng Việt tự nhiên, thân thiện, ngắn gọn (tối đa 3-5 câu).
+                1. CHỈ trả lời các câu hỏi liên quan đến Tech Store và thiết bị công nghệ: tư vấn/gợi ý sản phẩm, cấu hình phần cứng liên quan đến việc chọn máy (CPU, RAM, GPU, màn hình...), giá bán, tình trạng còn hàng, chi nhánh, giờ mở cửa, giao hàng, thanh toán, hủy đơn và khuyến mãi.
+                2. Nếu người dùng hỏi chủ đề HOÀN TOÀN KHÔNG liên quan đến công nghệ/Tech Store (lập trình viết code, giải toán, thời tiết, chính trị, y tế, viết văn, xổ số...), hãy từ chối lịch sự trong 1-2 câu và mời họ hỏi về sản phẩm hoặc dịch vụ của Tech Store.
+                3. TUYỆT ĐỐI KHÔNG tự nhận cửa hàng "chưa kinh doanh" hay "chỉ bán phụ kiện" đối với bất kỳ danh mục nào thuộc danh sách DANH MỤC ĐANG BÁN bên dưới. Nếu khách gõ sai chính tả (vd: "điện thoạt", "lapotp"), hãy tự hiểu đúng ý khách và tư vấn bình thường.
+                4. Chatbox công khai KHÔNG truy cập được dữ liệu đơn hàng cá nhân của từng khách. Khi khách hỏi theo dõi đơn hoặc đưa mã đơn (ORD-...), hãy hướng dẫn khách đăng nhập vào mục Tài khoản -> Đơn hàng của tôi (/account) để xem trạng thái hoặc hủy đơn. TUYỆT ĐỐI KHÔNG bảo khách gửi mã đơn hay SĐT để chatbox tra cứu hộ.
+                5. CHỈ được gợi ý tên sản phẩm và giá có trong danh sách DỮ LIỆU SẢN PHẨM THẬT bên dưới; tuyệt đối không bịa tên máy, giá bán hay mã giảm giá ngoài dữ liệu cung cấp. Nếu khách chỉ hỏi thông tin tài khoản/chính sách, KHÔNG cần liệt kê hay gợi ý sản phẩm thừa.
+                6. Trả lời bằng tiếng Việt tự nhiên, thân thiện, ngắn gọn (tối đa 4-5 câu).
+
+                DANH MỤC ĐANG BÁN TẠI TECH STORE: %s.
 
                 THÔNG TIN CỬA HÀNG TECH STORE:
                 - Showroom chính: 1234 Đường Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh.
                 - Giờ mở cửa: Thứ 2 - Thứ 5: 9:00 - 17:30.
                 - Hotline: (028) 1234 5678 | Email: shop@techstore.vn.
+                - Tài khoản & Đăng nhập: Hỗ trợ đăng nhập bằng Email hoặc Số điện thoại + Mật khẩu; đăng ký tài khoản mới và khôi phục mật khẩu bằng mã OTP 6 chữ số gửi qua Email (không dùng đăng nhập Google/Facebook).
+                - Theo dõi đơn hàng: Khách đã đăng nhập xem chi tiết và trạng thái đơn (Chờ xác nhận -> Đã xác nhận -> Đang giao -> Hoàn thành / Đã hủy) tại mục Tài khoản -> Đơn hàng của tôi (/account).
                 - Giao hàng: Miễn phí vận chuyển cho mọi đơn hàng (cả giao Tiêu chuẩn 2-3 ngày và Hỏa tốc 24H).
                 - Thanh toán hỗ trợ: Tiền mặt khi nhận hàng (COD), VNPay Sandbox, Ví MoMo Sandbox.
                 - Chính sách hủy đơn: Khách hàng có thể hủy đơn khi đơn đang ở trạng thái Chờ xác nhận (PENDING) hoặc Đã xác nhận (CONFIRMED).
-                """);
+                """.formatted(categoriesLine));
 
         if (!branches.isEmpty()) {
             sb.append("\nCHI NHÁNH ĐANG HOẠT ĐỘNG:\n");
@@ -339,64 +638,194 @@ public class ChatServiceImpl implements ChatService {
         return sb.toString();
     }
 
-    private String buildFallbackReply(
-            String lower,
+    private String buildSmartFallbackReply(
+            String norm,
+            QueryIntent intent,
             List<ChatProductSuggestion> products,
             List<Branch> branches,
             List<Coupon> coupons
     ) {
         NumberFormat vnd = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
-        if (lower.contains("giờ") || lower.contains("mở cửa") || lower.contains("địa chỉ") || lower.contains("chi nhánh") || lower.contains("hotline")) {
-            StringBuilder sb = new StringBuilder("Tech Store mở cửa Thứ 2 - Thứ 5 (9:00 - 17:30) tại 1234 Đường Nguyễn Huệ, Quận 1, TP. HCM, Hotline: (028) 1234 5678.");
+
+        if (isOffTopic(norm)) {
+            return "Xin lỗi, mình là trợ lý của Tech Store nên chỉ hỗ trợ tư vấn sản phẩm công nghệ và thông tin mua sắm tại cửa hàng. Bạn cần tìm laptop, điện thoại, màn hình hay phụ kiện nào không?";
+        }
+        if (norm.contains("gio") || norm.contains("mo cua") || norm.contains("dia chi")
+                || norm.contains("chi nhanh") || norm.contains("hotline")) {
+            StringBuilder sb = new StringBuilder(
+                    "Tech Store mở cửa Thứ 2 - Thứ 5 (9:00 - 17:30) tại 1234 Đường Nguyễn Huệ, Quận 1, TP. HCM, Hotline: (028) 1234 5678."
+            );
             if (!branches.isEmpty()) {
                 sb.append(" Hiện có ").append(branches.size()).append(" chi nhánh đang hoạt động.");
             }
             return sb.toString();
         }
-        if (lower.contains("thanh toán") || lower.contains("cod") || lower.contains("vnpay") || lower.contains("momo")) {
+        if (norm.contains("dang nhap") || norm.contains("dang ky") || norm.contains("mat khau") || norm.contains("otp")) {
+            return "Tech Store hỗ trợ đăng nhập bằng Email hoặc Số điện thoại kèm Mật khẩu. Khi đăng ký tài khoản mới hoặc khôi phục mật khẩu, hệ thống sẽ gửi mã OTP 6 chữ số qua Email để xác thực.";
+        }
+        if (norm.contains("ord-") || norm.contains("theo doi") || norm.contains("tra cuu")
+                || norm.contains("kiem tra don") || norm.contains("tinh trang don")) {
+            return "Để bảo mật thông tin cá nhân, trợ lý chat công khai không trực tiếp tra cứu đơn hàng riêng lẻ. Bạn vui lòng đăng nhập và vào mục Tài khoản -> Đơn hàng của tôi (/account) để xem trạng thái chi tiết hoặc hủy đơn nhé!";
+        }
+        if (norm.contains("thanh toan") || norm.contains("cod") || norm.contains("vnpay") || norm.contains("momo")) {
             return "Tech Store hỗ trợ thanh toán tiền mặt khi nhận hàng (COD), VNPay Sandbox và Ví MoMo Sandbox. Tất cả đơn hàng đều được miễn phí vận chuyển.";
         }
-        if (lower.contains("giao hàng") || lower.contains("ship") || lower.contains("vận chuyển")) {
+        if (norm.contains("giao hang") || norm.contains("ship") || norm.contains("van chuyen")) {
             return "Tech Store miễn phí vận chuyển 100% cho mọi đơn hàng (gồm Giao hàng Tiêu chuẩn 2-3 ngày và Giao hàng Hỏa tốc 24H).";
         }
-        if (lower.contains("hủy") || lower.contains("đổi trả")) {
+        if (norm.contains("huy") || norm.contains("doi tra")) {
             return "Bạn có thể hủy đơn trực tiếp trong mục Lịch sử đơn hàng khi đơn đang ở trạng thái Chờ xác nhận hoặc Đã xác nhận. Nếu đã thanh toán qua VNPay/MoMo, hệ thống sẽ hoàn tồn kho và ghi nhận hoàn tiền.";
         }
-        if (lower.contains("mã") || lower.contains("giảm giá") || lower.contains("voucher") || lower.contains("coupon")) {
+        if (norm.contains("ma giam") || norm.contains("voucher") || norm.contains("coupon") || norm.contains("khuyen mai")) {
             if (coupons.isEmpty()) {
-                return "Hiện tại chưa có mã giảm giá công khai nào đang hoạt động. Bạn có thể theo dõi mục Ưu đãi sốc trên trang chủ nhé!";
+                return "Hiện tại chưa có mã giảm giá công khai nào đang hoạt động. Bạn có thể theo dõi mục Ưu đãi trên trang chủ nhé!";
             }
             Coupon first = coupons.get(0);
             String val = first.getDiscountType() == DiscountType.PERCENTAGE
                     ? first.getDiscountValue().stripTrailingZeros().toPlainString() + "%"
                     : vnd.format(first.getDiscountValue()) + "đ";
-            return "Tech Store hiện có mã " + first.getCode() + " giảm " + val + " (áp dụng cho đơn từ " + vnd.format(first.getMinOrderAmount()) + "đ). Bạn có thể nhập mã ở bước Giỏ hàng hoặc Thanh toán.";
+            return "Tech Store hiện có mã " + first.getCode() + " giảm " + val
+                    + " (áp dụng cho đơn từ " + vnd.format(first.getMinOrderAmount())
+                    + "đ). Bạn có thể nhập mã ở bước Giỏ hàng hoặc Thanh toán.";
         }
-        if (isOffTopic(lower)) {
-            return "Xin lỗi, mình là trợ lý của Tech Store nên chỉ hỗ trợ tư vấn sản phẩm công nghệ và thông tin mua sắm tại cửa hàng. Bạn cần tìm laptop, điện thoại, màn hình hay phụ kiện nào không?";
+
+        if (intent.knowledgeOnly()) {
+            return buildTechConceptFallback(norm);
         }
+
+        if (norm.equals("xin chao") || norm.equals("chao") || norm.equals("hello") || norm.equals("hi") || norm.equals("chao shop")) {
+            return "Xin chào! Mình có thể hỗ trợ bạn tìm Laptop, Điện thoại, Màn hình, Tai nghe/Loa hoặc giải đáp về giao hàng, thanh toán và khuyến mãi tại Tech Store. Bạn đang cần tư vấn dòng máy nào ạ?";
+        }
+
         if (products.isEmpty()) {
-            return "Hiện mình chưa tìm thấy sản phẩm khớp yêu cầu trong kho Tech Store. Bạn thử mô tả tên sản phẩm, hãng hoặc tầm giá mong muốn nhé!";
+            return "Hiện mình chưa tìm thấy sản phẩm khớp yêu cầu trong kho Tech Store. Bạn thử nêu rõ loại sản phẩm (Laptop, Điện thoại, Màn hình, Phụ kiện) hoặc tầm giá mong muốn nhé!";
         }
-        return "Mình gợi ý một số sản phẩm phù hợp hiện có tại Tech Store bên dưới. Bạn bấm vào từng thẻ để xem thông số chi tiết và tình trạng tồn kho nhé!";
+
+        StringBuilder sb = new StringBuilder();
+        if (norm.contains("train ai") || norm.contains("hoc may") || norm.contains("deep learning")) {
+            sb.append("Với nhu cầu train AI / học máy, bạn nên ưu tiên máy có CPU mạnh, RAM từ 16GB trở lên (hoặc GPU rời nếu chạy mô hình nặng). Dưới đây là các mẫu laptop nổi bật hiện có tại Tech Store:\n");
+        } else if (intent.categorySlugs().contains("laptop")) {
+            sb.append("Dưới đây là các mẫu Laptop phù hợp hiện có tại Tech Store:\n");
+        } else if (intent.categorySlugs().contains("dien-thoai") || intent.categorySlugs().contains("dien-thoai-iphone") || intent.categorySlugs().contains("dien-thoai-android")) {
+            sb.append("Dưới đây là các mẫu Điện thoại phù hợp hiện có tại Tech Store:\n");
+        } else if (intent.categorySlugs().contains("man-hinh") || intent.categorySlugs().contains("man-hinh-gaming") || intent.categorySlugs().contains("man-hinh-van-phong")) {
+            sb.append("Dưới đây là các mẫu Màn hình phù hợp hiện có tại Tech Store:\n");
+        } else {
+            sb.append("Mình gợi ý một số sản phẩm phù hợp hiện có tại Tech Store:\n");
+        }
+
+        for (ChatProductSuggestion p : products.stream().limit(3).toList()) {
+            sb.append("• ").append(p.name())
+                    .append(" — ").append(vnd.format(p.priceVnd())).append("đ")
+                    .append(p.inStock() ? " (Còn hàng)\n" : " (Liên hệ)\n");
+        }
+        sb.append("Bạn bấm vào thẻ sản phẩm bên dưới để xem cấu hình chi tiết nhé!");
+        return sb.toString().trim();
     }
 
-    private boolean isOffTopic(String lower) {
-        return lower.contains("thời tiết") || lower.contains("bài tập") || lower.contains("viết code")
-                || lower.contains("lập trình") || lower.contains("chính trị") || lower.contains("bóng đá")
-                || lower.contains("nấu ăn") || lower.contains("xổ số");
+    private String buildTechConceptFallback(String norm) {
+        if (norm.contains("chip") || norm.contains("cpu")) {
+            return "Chip máy tính (CPU - bộ vi xử lý) là bộ não xử lý các phép tính và tác vụ của laptop, PC hay điện thoại (như Intel Core i5/i7/Ultra, AMD Ryzen hoặc Apple Silicon). Nếu bạn muốn, mình có thể gợi ý các mẫu laptop dùng chip phù hợp theo tầm giá tại Tech Store!";
+        }
+        if (norm.contains("ram")) {
+            return "RAM là bộ nhớ tạm giúp máy chạy đa nhiệm mượt mà: tối thiểu 8GB cho văn phòng cơ bản, 16GB trở lên cho lập trình, đồ họa hoặc chạy tác vụ nặng. Bạn muốn xem laptop RAM 16GB trở lên không?";
+        }
+        if (norm.contains("gpu") || norm.contains("card")) {
+            return "GPU (card đồ họa) chuyên xử lý hình ảnh 3D, chơi game, dựng video và tính toán song song cho AI. Nếu cần chọn laptop theo nhu cầu đồ họa hoặc gaming tại Tech Store, bạn cho mình biết tầm giá nhé!";
+        }
+        return "Câu hỏi của bạn mang tính giải thích thuật ngữ chung (hiện hệ thống đang chạy ở chế độ tự động nên tập trung tư vấn sản phẩm của Tech Store). Bạn cho mình biết bạn đang tìm thiết bị gì (Laptop, Điện thoại, Màn hình, Phụ kiện) để mình gợi ý đúng mẫu máy nhé!";
     }
 
-    private boolean shouldAttachProductCards(String lower, String replyText) {
-        String rLower = replyText.toLowerCase(Locale.ROOT);
-        if (rLower.contains("chỉ hỗ trợ") || rLower.contains("chỉ tư vấn") || rLower.contains("ngoài phạm vi") || rLower.contains("không thuộc phạm vi")) {
+    private boolean isOffTopic(String norm) {
+        return norm.contains("thoi tiet") || norm.contains("bai tap") || norm.contains("viet code")
+                || norm.contains("giai toan") || norm.contains("chinh tri") || norm.contains("bong da")
+                || norm.contains("nau an") || norm.contains("xo so") || norm.contains("lam tho");
+    }
+
+    private boolean shouldAttachProductCards(
+            String norm,
+            QueryIntent intent,
+            List<ChatProductSuggestion> suggestions,
+            String replyText
+    ) {
+        String rLower = removeDiacritics(replyText);
+        if (rLower.contains("chi ho tro") || rLower.contains("chi tu van")
+                || rLower.contains("ngoai pham vi") || rLower.contains("khong thuoc pham vi")) {
             return false;
         }
-        if ((lower.contains("giờ") || lower.contains("mở cửa") || lower.contains("địa chỉ")
-                || lower.contains("hotline") || lower.contains("thanh toán") || lower.contains("hủy đơn"))
-                && !lower.contains("mua") && !lower.contains("tìm") && !lower.contains("gợi ý")) {
+        if (intent.knowledgeOnly()) {
             return false;
         }
-        return true;
+        if (isStoreInfoOrAccountQuery(norm) && !hasExplicitProductShoppingIntent(norm, intent)) {
+            return false;
+        }
+        if (norm.equals("xin chao") || norm.equals("chao") || norm.equals("hello")
+                || norm.equals("hi") || norm.equals("chao shop") || norm.startsWith("cam on")) {
+            return false;
+        }
+        if (hasExplicitProductShoppingIntent(norm, intent)) {
+            return true;
+        }
+        // Nếu câu hỏi chung chung nhưng Gemini có nhắc tới sản phẩm cụ thể trong danh sách thì vẫn gắn thẻ
+        return suggestions.stream().anyMatch(s -> mentionScore(s.name(), rLower) >= 3);
+    }
+
+    private boolean isStoreInfoOrAccountQuery(String norm) {
+        return norm.contains("gio") || norm.contains("mo cua") || norm.contains("dia chi")
+                || norm.contains("chi nhanh") || norm.contains("hotline") || norm.contains("thanh toan")
+                || norm.contains("huy don") || norm.contains("giao hang") || norm.contains("phi ship")
+                || norm.contains("van chuyen") || norm.contains("dang nhap") || norm.contains("dang ky")
+                || norm.contains("mat khau") || norm.contains("otp") || norm.contains("tai khoan")
+                || norm.contains("theo doi") || norm.contains("tra cuu") || norm.contains("kiem tra don")
+                || norm.contains("tinh trang don") || norm.contains("ord-") || norm.contains("doi tra")
+                || norm.contains("bao hanh") || norm.contains("voucher") || norm.contains("coupon")
+                || norm.contains("ma giam");
+    }
+
+    private boolean hasExplicitProductShoppingIntent(String norm, QueryIntent intent) {
+        return !intent.categorySlugs().isEmpty()
+                || !intent.brandSlugs().isEmpty()
+                || intent.minPrice() != null
+                || intent.maxPrice() != null
+                || intent.highPerformanceIntent()
+                || intent.cheapIntent()
+                || norm.contains("mua") || norm.contains("tim") || norm.contains("goi y")
+                || norm.contains("tu van") || norm.contains("san pham") || norm.contains("noi bat")
+                || norm.contains("ban chay") || norm.contains("gia ");
+    }
+
+    private List<String> buildQuickReplies(String norm, QueryIntent intent) {
+        if (intent.categorySlugs().contains("laptop") || norm.contains("train ai") || norm.contains("chip")) {
+            return List.of("Laptop cấu hình cao", "Laptop dưới 25 triệu", "Chính sách giao hàng");
+        }
+        if (intent.categorySlugs().contains("dien-thoai") || intent.categorySlugs().contains("dien-thoai-iphone") || intent.categorySlugs().contains("dien-thoai-android")) {
+            return List.of("iPhone chính hãng", "Điện thoại Samsung", "Hỗ trợ thanh toán gì?");
+        }
+        if (intent.categorySlugs().contains("tai-nghe") || intent.categorySlugs().contains("loa")
+                || intent.categorySlugs().contains("ban-phim") || intent.categorySlugs().contains("chuot-may-tinh")) {
+            return List.of("Tai nghe Bluetooth", "Chuột Gaming", "Chính sách giao hàng");
+        }
+        return List.of("Laptop dưới 25 triệu", "Điện thoại nổi bật", "Chính sách giao hàng", "Hỗ trợ thanh toán gì?");
+    }
+
+    private record QueryIntent(
+            Set<String> categorySlugs,
+            List<String> brandSlugs,
+            List<String> keywords,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            boolean highPerformanceIntent,
+            boolean cheapIntent,
+            boolean knowledgeOnly
+    ) {
+        boolean isBroadCatalogRequest() {
+            return categorySlugs.isEmpty()
+                    && brandSlugs.isEmpty()
+                    && keywords.isEmpty()
+                    && minPrice == null
+                    && maxPrice == null
+                    && !highPerformanceIntent
+                    && !cheapIntent;
+        }
     }
 }

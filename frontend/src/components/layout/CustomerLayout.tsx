@@ -145,36 +145,13 @@ export function CustomerLayout({ children }: PropsWithChildren) {
       {/* 1. Tech Store Top Bar (Deep Black #020202) */}
       <div className={styles.topBar}>
         <div className={styles.topBarInner}>
-          <div className={styles.topBarLeft}>
-            <span className={styles.topBarSchedule}>
-              <strong>Thứ 2 - Thứ 5:</strong> 9:00 - 17:30
-            </span>
-            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className={styles.topBarChevron}>
-              <path d="M1 1L5 5L9 1" stroke="#A2A6B0" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-
           <div className={styles.topBarCenter}>
-            <span>Ghé thăm showroom tại 1234 Đường Nguyễn Huệ, TP. HCM</span>
-            <a href="/contact" className={styles.topBarContactLink}>Liên hệ ngay</a>
+            <span>Miễn phí vận chuyển toàn quốc · Bảo hành chính hãng tại showroom</span>
+            <a href="/faqs" className={styles.topBarContactLink}>Xem chính sách</a>
           </div>
 
           <div className={styles.topBarRight}>
-            <span className={styles.topBarPhone}>Hotline: (028) 1234 5678</span>
-            <span className={styles.topBarSocial}>
-              <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                </svg>
-              </a>
-              <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                </svg>
-              </a>
-            </span>
+            <span className={styles.topBarPhone}>Tech Store</span>
           </div>
         </div>
       </div>
@@ -237,14 +214,14 @@ export function CustomerLayout({ children }: PropsWithChildren) {
               Tất cả sản phẩm
             </a>
             <a
-              href="/products"
+              href="/"
               className={styles.dealsPillBtn}
               onClick={e => {
                 e.preventDefault()
-                navigate('/products')
+                navigate('/')
               }}
             >
-              Ưu đãi sốc
+              Trang chủ
             </a>
           </nav>
 
@@ -372,83 +349,73 @@ export function CustomerLayout({ children }: PropsWithChildren) {
       {/* Main Content Area */}
       <main className={styles.content}>{children}</main>
 
-      {/* 3. Tech Store Footer (Deep Black #020203 - Group 35) */}
+      {/* 3. Tech Store Footer (Deep Black #020203) */}
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
-          {/* Newsletter Box */}
-          <div className={styles.newsletterBox}>
-            <div className={styles.newsletterText}>
-              <h2>Đăng ký nhận bản tin khuyến mãi.</h2>
-              <p>Cập nhật sớm nhất các ưu đãi công nghệ hấp dẫn và flash sale.</p>
-            </div>
-            <form
-              className={styles.newsletterForm}
-              onSubmit={e => {
-                e.preventDefault()
-                alert('Cảm ơn bạn đã đăng ký nhận bản tin khuyến mãi từ Tech Store!')
-              }}
-            >
-              <input
-                type="email"
-                placeholder="Nhập email của bạn..."
-                aria-label="Địa chỉ email nhận khuyến mãi"
-                required
-                className={styles.newsletterInput}
-              />
-              <button type="submit" className={styles.subscribeBtn}>
-                Đăng ký
-              </button>
-            </form>
-          </div>
-
           {/* Footer Navigation Columns */}
           <div className={styles.footerColumns}>
             <div className={styles.footerCol}>
               <h3>Thông tin cửa hàng</h3>
               <nav aria-label="Chân trang" className={styles.footerNav}>
-                <a href="/products" className={styles.footerLink}>Sản phẩm</a>
+                <a href="/" className={styles.footerLink}>Trang chủ</a>
+                <a href="/products" className={styles.footerLink}>Tất cả sản phẩm</a>
                 <button
                   type="button"
                   className={styles.footerLink}
                   onClick={() => navigate('/orders')}
                 >
-                  Đơn hàng
+                  Đơn hàng của tôi
                 </button>
                 <button
                   type="button"
                   className={styles.footerLink}
-                  onClick={() => navigate(isAuthenticated ? '/profile' : '/login')}
+                  onClick={() => navigate(isAuthenticated ? '/account' : '/login')}
                 >
                   Tài khoản
                 </button>
                 <a href="/about" className={styles.footerLink}>Về chúng tôi</a>
-                <a href="/contact" className={styles.footerLink}>Liên hệ</a>
-                <a href="/faqs" className={styles.footerLink}>Hỏi đáp (FAQ)</a>
+                <a href="/contact" className={styles.footerLink}>Liên hệ &amp; Hỏi đáp</a>
               </nav>
             </div>
 
             <div className={styles.footerCol}>
-              <h3>Linh kiện PC</h3>
-              <a href="/products?category=phu-kien" className={styles.footerLink}>Bộ vi xử lý (CPU)</a>
-              <a href="/products?category=phu-kien" className={styles.footerLink}>Bo mạch chủ (Mainboard)</a>
-              <a href="/products?category=phu-kien" className={styles.footerLink}>Card màn hình (VGA)</a>
-              <a href="/products?category=phu-kien" className={styles.footerLink}>Bộ nhớ trong (RAM)</a>
-              <a href="/products?category=phu-kien" className={styles.footerLink}>Nguồn máy tính (PSU)</a>
+              <h3>Danh mục sản phẩm</h3>
+              <a href="/products?category=laptop" className={styles.footerLink}>Laptop chính hãng</a>
+              <a href="/products?category=dien-thoai" className={styles.footerLink}>Điện thoại thông minh</a>
+              <a href="/products?category=may-tinh-bang" className={styles.footerLink}>Máy tính bảng (Tablet)</a>
+              <a href="/products?category=man-hinh" className={styles.footerLink}>Màn hình máy tính</a>
+              <a href="/products?category=am-thanh" className={styles.footerLink}>Âm thanh (Tai nghe &amp; Loa)</a>
+              <a href="/products?category=phu-kien" className={styles.footerLink}>Phụ kiện (Bàn phím &amp; Chuột)</a>
             </div>
 
             <div className={styles.footerCol}>
-              <h3>Laptop & Máy tính</h3>
-              <a href="/products?category=laptop" className={styles.footerLink}>Laptop văn phòng &amp; học tập</a>
-              <a href="/products?category=laptop" className={styles.footerLink}>Dòng máy trạm MSI Workstation</a>
-              <a href="/products?category=laptop" className={styles.footerLink}>Dòng cao cấp MSI Prestige</a>
-              <a href="/products?category=laptop" className={styles.footerLink}>Laptop Gaming hiệu năng cao</a>
+              <h3>Hỗ trợ &amp; Chính sách</h3>
+              <a href="/faqs" className={styles.footerLink}>Hỏi đáp thường gặp (FAQ)</a>
+              <a href="/products" className={styles.footerLink}>Miễn phí vận chuyển toàn quốc</a>
+              <button
+                type="button"
+                className={styles.footerLink}
+                onClick={() => navigate('/cart')}
+              >
+                Giỏ hàng của bạn
+              </button>
+              <button
+                type="button"
+                className={styles.footerLink}
+                onClick={() => navigate('/account?tab=wishlist')}
+              >
+                Sản phẩm yêu thích
+              </button>
+              <a href="/faqs" className={styles.footerLink}>Thanh toán COD, VNPay &amp; MoMo</a>
+              <a href="/faqs" className={styles.footerLink}>Chính sách hủy &amp; hoàn đơn</a>
             </div>
 
             <div className={styles.footerCol}>
               <h3>Địa chỉ showroom</h3>
-              <p className={styles.addressText}>Địa chỉ: 1234 Đường Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh</p>
+              <p className={styles.addressText}>CN Quận 1: 1234 Đường Nguyễn Huệ, Quận 1, TP. HCM</p>
+              <p className={styles.addressText}>CN Quận 7: 456 Nguyễn Thị Thập, Quận 7, TP. HCM</p>
               <p className={styles.addressText}>Hotline: (028) 1234 5678</p>
-              <p className={styles.addressText}>Mở cửa: Thứ 2 - Thứ 5: 9:00 - 17:30</p>
+              <p className={styles.addressText}>Mở cửa: 08:30 - 21:00 (Thứ 2 - CN)</p>
               <p className={styles.addressText}>Email: shop@techstore.vn</p>
             </div>
           </div>

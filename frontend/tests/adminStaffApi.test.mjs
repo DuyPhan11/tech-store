@@ -110,7 +110,7 @@ test('validateStaffForm mirrors the backend rules', () => {
   // Sửa: không kiểm tra email/mật khẩu
   assert.deepEqual(validateStaffForm({ ...ok, email: '', password: '' }, 'edit'), {})
   assert.equal(formatDate('2026-11-17T10:00:00'), '17/11/2026')
-  assert.match(STAFF_ROLE_LABELS.ADMIN, /Admin/)
+  assert.match(STAFF_ROLE_LABELS.ADMIN, /Quản trị viên/)
 })
 
 test('AdminStaffPage starts in a loading state without mock data', () => {

@@ -1,7 +1,9 @@
 .aboutPage {
+  width: 100%;
   max-width: 1400px;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
+  box-sizing: border-box;
   font-family: var(--ts-font-family);
   color: var(--ts-color-text-main);
 }
@@ -165,44 +167,6 @@
 }
 
 /* Testimonials */
-.testimonialsSection {
-  background: #020202;
-  color: #ffffff;
-  border-radius: var(--ts-radius-md);
-  padding: 3.5rem 2rem;
-  text-align: center;
-  margin-bottom: 4.5rem;
-}
-
-.testimonialCard {
-  max-width: 760px;
-  margin: 0 auto;
-}
-
-.quoteText {
-  font-size: 1.25rem;
-  line-height: 1.6;
-  font-style: italic;
-  margin: 0 0 1.5rem;
-  color: #f1f5f9;
-}
-
-.authorInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.authorInfo strong {
-  font-size: 1.0625rem;
-  color: #ffffff;
-}
-
-.authorInfo span {
-  font-size: 0.8125rem;
-  color: #94a3b8;
-}
-
 /* Service Pillars */
 .pillarsSection {
   display: grid;

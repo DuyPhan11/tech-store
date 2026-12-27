@@ -59,7 +59,80 @@ class ChatControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usedAi").value(true))
                 .andExpect(jsonPath("$.reply", containsString("Tech Store")))
+                .andExpect(jsonPath("$.suggestedProducts", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.quickReplies", hasSize(greaterThanOrEqualTo(1))));
+    }
+
+    @Test
+    @DisplayName("UC22: câu hỏi train AI lọc đúng danh mục laptop; câu hỏi khái niệm thuần không gắn thẻ chuột/tai nghe")
+    void chatIntentRoutingAndConceptHandling() throws Exception {
+        when(geminiClient.generateReply(anyString(), anyList(), anyString()))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "Mình muốn train AI thì có máy nào hợp lý không"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usedAi").value(false))
+                .andExpect(jsonPath("$.reply", containsString("train AI")))
                 .andExpect(jsonPath("$.suggestedProducts", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "Chip máy tính là gì"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usedAi").value(false))
+                .andExpect(jsonPath("$.reply", containsString("CPU")))
+                .andExpect(jsonPath("$.suggestedProducts", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("UC22: câu hỏi Điện thoại nổi bật không gắn thẻ may-tinh-bang dù cùng parent và ưu tiên máy Gemini nhắc tên")
+    void chatPhoneQueryExcludesTabletAndPrioritizesMentionedProduct() throws Exception {
+        when(geminiClient.generateReply(anyString(), anyList(), anyString()))
+                .thenReturn(Optional.of("Tech Store gợi ý cho bạn " + scenario.product().getName() + " đang sẵn hàng."));
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "Gợi ý " + scenario.product().getName()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usedAi").value(true))
+                .andExpect(jsonPath("$.suggestedProducts[0].productId").value(scenario.product().getId()));
+    }
+
+    @Test
+    @DisplayName("UC22: lỗi gõ chính tả như 'Điện thoạt hot' hoặc từ khóa lạ không bị rơi vào 8 phụ kiện cuối bảng")
+    void chatTypoDoesNotReturnRandomTrailingAccessories() throws Exception {
+        when(geminiClient.generateReply(anyString(), anyList(), anyString()))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "Điện thoạt hot"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply", not(containsString("Laptop"))))
+                .andExpect(jsonPath("$.quickReplies", hasItem("iPhone chính hãng")));
+    }
+
+    @Test
+    @DisplayName("UC22: câu hỏi về đăng nhập và theo dõi mã đơn ORD-... không gắn thẻ sản phẩm thừa")
+    void chatAccountAndOrderTrackingDoNotAttachProductCards() throws Exception {
+        when(geminiClient.generateReply(anyString(), anyList(), anyString()))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "website này hỗ trợ đăng nhập bằng gì"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply", containsString("OTP")))
+                .andExpect(jsonPath("$.suggestedProducts", hasSize(0)));
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "Bạn có biết gì về đơn hàng này không ORD-20261209-181727"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply", containsString("/account")))
+                .andExpect(jsonPath("$.suggestedProducts", hasSize(0)));
     }
 
     @Test

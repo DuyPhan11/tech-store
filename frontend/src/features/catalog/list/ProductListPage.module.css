@@ -10,85 +10,7 @@
   padding-bottom: 3.5rem;
 }
 
-/* 1. ASUS TUF GAMING Top Banner (Matching Figma Image 1) */
-.topPromoBanner {
-  background: radial-gradient(circle at 60% 50%, #201804 0%, #0d0d0d 60%, #000000 100%);
-  border-radius: 4px;
-  padding: 1rem 2.5rem;
-  min-height: 96px;
-  display: flex;
-  align-items: center;
-  border: 1px solid #222222;
-  overflow: hidden;
-}
-
-.promoContent {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.asusLogo {
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -1px;
-  color: #ffffff;
-}
-
-.promoTextWrap {
-  display: flex;
-  flex-direction: column;
-}
-
-.promoTitle {
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 0;
-  letter-spacing: 0.02em;
-}
-
-.promoDesc {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #fbbf24;
-  margin: 2px 0 0;
-  letter-spacing: 0.05em;
-}
-
-.promoLaptopImg {
-  height: 76px;
-  object-fit: contain;
-}
-
-.promoShopBtn {
-  background: #000000;
-  color: #ffffff;
-  border: 1.5px solid #fbbf24;
-  padding: 6px 18px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  cursor: pointer;
-  letter-spacing: 0.05em;
-  border-radius: 2px;
-  transition: all 0.15s ease;
-}
-
-.promoShopBtn:hover {
-  background: #fbbf24;
-  color: #000000;
-}
-
-.tufLogo {
-  font-size: 0.8125rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: #ffffff;
-}
-
-/* 2. Breadcrumbs */
+/* 1. Breadcrumbs */
 .breadcrumb {
   display: flex;
   align-items: center;
@@ -349,7 +271,7 @@
 /* 5. Main 2-Column Catalog Layout */
 .catalogMainLayout {
   display: grid;
-  grid-template-columns: 234px 1fr;
+  grid-template-columns: 234px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -492,14 +414,19 @@
   gap: 4px;
 }
 
-.priceInput {
+.priceInput,
+.pricePresetSelect {
   flex: 1;
+  min-width: 0;
   width: 100%;
-  padding: 4px 6px;
+  padding: 5px 6px;
   border: 1px solid var(--ts-color-border);
   border-radius: 4px;
-  font-size: 0.6875rem;
+  font-size: 0.72rem;
   font-family: inherit;
+  background: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
 }
 
 .priceErrorText {
@@ -518,80 +445,6 @@
   font-weight: 600;
   cursor: pointer;
   align-self: flex-start;
-}
-
-.colorSwatches {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  cursor: pointer;
-  border: 1px solid #e2e8f0;
-}
-
-.swatchBlack { background: #020202; }
-.swatchRed { background: #e11d48; }
-.swatchBlue { background: #0156ff; }
-.swatchSilver { background: #e2e8f0; }
-
-.infoCardBlock {
-  background: #f5f7ff;
-  border: 1px solid var(--ts-color-border);
-  border-radius: 4px;
-  padding: 14px;
-  text-align: center;
-}
-
-.infoCardBlock h3 {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  margin: 0 0 6px;
-  color: #000000;
-}
-
-.infoCardBlock p {
-  font-size: 0.6875rem;
-  color: #a2a6b0;
-  margin: 0;
-}
-
-.nobleBanner {
-  border-radius: 4px;
-  min-height: 350px;
-  background-size: cover;
-  background-position: center;
-  padding: 20px 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  text-align: center;
-  color: #ffffff;
-}
-
-.nobleBrand {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #e2e8f0;
-}
-
-.nobleBanner h4 {
-  font-size: 1.125rem;
-  font-weight: 800;
-  margin: 4px 0;
-  letter-spacing: 0.02em;
-}
-
-.nobleTagline {
-  font-size: 0.6875rem;
-  color: #94a3b8;
-  font-style: italic;
 }
 
 /* Results Area: 5 Columns Grid! */
@@ -697,44 +550,6 @@
   padding: 0 4px;
 }
 
-/* 6. SEO Article Section (Matching Figma Image 2) */
-.seoArticleSection {
-  max-width: 960px;
-  margin: 2rem auto 0;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.seoArticleText {
-  font-size: 0.6875rem;
-  line-height: 1.6;
-  color: #a2a6b0;
-  margin: 0;
-}
-
-.moreBtnCenter {
-  margin-top: 10px;
-}
-
-.morePillBtn {
-  background: #ffffff;
-  border: 1px solid var(--ts-color-border);
-  border-radius: var(--ts-radius-pill);
-  padding: 6px 28px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-  color: #000000;
-  transition: all 0.15s ease;
-}
-
-.morePillBtn:hover {
-  border-color: var(--ts-color-primary);
-  color: var(--ts-color-primary);
-}
-
 /* Responsiveness */
 @media (max-width: 1200px) {
   .fiveColGrid {
@@ -749,16 +564,10 @@
   .fiveColGrid {
     grid-template-columns: repeat(3, 1fr);
   }
-  .nobleBanner {
-    display: none;
-  }
 }
 
 @media (max-width: 640px) {
   .fiveColGrid {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .topPromoBanner {
-    display: none;
   }
 }

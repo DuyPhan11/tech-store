@@ -15,6 +15,8 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     Optional<Branch> findByName(String name);
     Optional<Branch> findFirstByNameOrderByIdAsc(String name);
     boolean existsByName(String name);
+    boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
     /** Khóa dòng chi nhánh khi sửa/đổi trạng thái (sequence UC19, ADR-020). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

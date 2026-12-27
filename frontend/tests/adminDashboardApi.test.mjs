@@ -102,7 +102,7 @@ test('bar heights scale to the busiest day; empty days stay at 0; labels are spa
 test('AdminDashboard starts in loading state with filters, no mock data and no fake export button', () => {
   const { AdminDashboard } = pageModule
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AdminDashboard)))
-  assert.match(html, /Tổng quan hệ thống \(Dashboard\)/)
+  assert.match(html, /Tổng quan hệ thống/)
   assert.match(html, /Đang tải dữ liệu/)
   assert.match(html, /7 ngày gần nhất/)
   assert.match(html, /30 ngày gần nhất/)

@@ -13,7 +13,11 @@ import java.util.List;
  */
 public interface InventoryAdminService {
 
-    List<InventoryItemResponse> listInventories(Long branchId, String keyword);
+    List<InventoryItemResponse> listInventories(Long branchId, Long categoryId, Long brandId, String keyword);
+
+    default List<InventoryItemResponse> listInventories(Long branchId, String keyword) {
+        return listInventories(branchId, null, null, keyword);
+    }
 
     List<InventoryBranchOption> listBranches();
 

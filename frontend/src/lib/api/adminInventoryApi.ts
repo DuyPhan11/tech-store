@@ -13,6 +13,8 @@ export const adminInventoryApi = {
   listInventories(query: InventoryListQuery = {}, signal?: AbortSignal): Promise<InventoryItem[]> {
     const params = new URLSearchParams()
     if (query.branchId != null) params.set('branchId', String(query.branchId))
+    if (query.categoryId != null) params.set('categoryId', String(query.categoryId))
+    if (query.brandId != null) params.set('brandId', String(query.brandId))
     const q = query.q?.trim()
     if (q) params.set('q', q)
     const qs = params.toString()
